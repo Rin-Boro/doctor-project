@@ -25,7 +25,7 @@ describe('broken project', () => {
   );
 
   it('finds the expected problems', async () => {
-    const report = await diagnose(root, { quick: true });
+    const report = await diagnose(root, { quick: true, machine: false });
 
     expect(byId(report, 'circular').status).toBe('error');
     expect(byId(report, 'circular').issues?.[0].message).toMatch(/src\/a\.ts → src\/b\.ts → src\/a\.ts/);
@@ -46,7 +46,7 @@ describe('broken project', () => {
   }, 60_000);
 
   it('renders without crashing', async () => {
-    const report = await diagnose(root, { quick: true });
+    const report = await diagnose(root, { quick: true, machine: false });
     const text = renderTerminal(report, { verbose: true });
     expect(text).toContain('Recommendations');
     expect(text).toContain('Estimated cleanup');
@@ -80,7 +80,7 @@ describe('healthy project', () => {
   );
 
   it('scores high', async () => {
-    const report = await diagnose(root, { quick: true });
+    const report = await diagnose(root, { quick: true, machine: false });
     const errors = report.checks.filter((c) => c.status === 'error');
     expect(errors).toEqual([]);
     expect(byId(report, 'circular').status).toBe('ok');
@@ -94,7 +94,7 @@ describe('healthy project', () => {
 describe('not a git repo', () => {
   it('skips repo checks but asks for git init', async () => {
     const root = fixture({ 'package.json': { name: 'bare' }, 'index.js': 'console.log(1)\n' });
-    const report = await diagnose(root, { quick: true });
+    const report = await diagnose(root, { quick: true, machine: false });
     expect(byId(report, 'git').command).toBe('git init');
     expect(byId(report, 'gitignore').status).toBe('skip');
   }, 60_000);

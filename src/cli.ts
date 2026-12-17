@@ -6,6 +6,7 @@ import pc from 'picocolors';
 import { CONFIG_FILE } from './config.js';
 import { createContext } from './context.js';
 import { diagnose } from './doctor.js';
+import { machineCommand } from './machine/command.js';
 import { renderTerminal } from './reporters/terminal.js';
 import * as layout from './structure/checks.js';
 import { inferStructure } from './structure/infer.js';
@@ -20,13 +21,14 @@ cli
   .option('-v, --verbose', 'Show every issue found')
   .option('--all', 'Show all recommendations')
   .option('--min-score <n>', 'Exit with code 1 if the score is lower')
+  .option('--no-machine', 'Leave out node processes running on this computer (off in CI anyway)')
   .action(async (dir: string | undefined, opts) => {
     const root = resolve(dir ?? '.');
     if (!existsSync(root)) {
       console.error(`No such directory: ${root}`);
       process.exit(2);
     }
-    const report = await diagnose(root, { quick: opts.quick });
+    const report = await diagnose(root, { quick: opts.quick, machine: opts.machine === false ? false : undefined });
 
     if (opts.json) {
       process.stdout.write(`${JSON.stringify({ version, ...report }, null, 2)}\n`);
@@ -68,6 +70,15 @@ cli
       console.log(pc.dim(`\n  Edit ${CONFIG_FILE} to adjust, then run repodoctor -v for details.\n`));
     }
   });
+
+cli
+  .command('machine [dir]', 'Find abandoned node processes and forgotten node_modules (in dir, or next to this project)')
+  .option('--clean', 'Pick what to stop or delete')
+  .option('--yes', 'With --clean, stop abandoned processes without asking (needs --older-than)')
+  .option('--older-than <age>', 'Only count processes older than this: 30m, 2h, 1d')
+  .option('--no-modules', 'Skip the node_modules search')
+  .option('--json', 'Print the result as JSON')
+  .action((dir: string | undefined, opts) => machineCommand({ dir, ...opts }));
 
 cli.help();
 cli.version(version);

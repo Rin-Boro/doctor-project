@@ -2,7 +2,19 @@ import type { Context } from './context.js';
 
 export type Level = 'project' | 'repo' | 'machine';
 
-export type Category = 'dependencies' | 'structure' | 'types' | 'testing' | 'security' | 'performance' | 'git' | 'ci' | 'docs';
+export type Category =
+  | 'dependencies'
+  | 'structure'
+  | 'types'
+  | 'testing'
+  | 'security'
+  | 'performance'
+  | 'git'
+  | 'ci'
+  | 'docs'
+  | 'processes'
+  | 'memory'
+  | 'ports';
 
 export type Status = 'ok' | 'warn' | 'error' | 'skip';
 

@@ -52,6 +52,12 @@ Each recommendation shows how many points it brings back, and they're sorted so 
 - tests: runner, test files, `test` script
 - project structure: components in the wrong folder, imports going the wrong way between layers, file naming, stray folders like `utils2` (see below)
 
+**Machine**
+
+- node processes left behind: their parent is gone, the same dev server started twice, or running for over a day
+- ports held by those processes
+- how much RAM node takes in total
+
 **Repository**
 
 - secrets in code (AWS, GitHub, Stripe, OpenAI/Anthropic keys, private keys, hardcoded passwords)
@@ -113,17 +119,50 @@ Without a config, repodoctor guesses the preset from the stack and only applies 
 
 The config can also live under `"repodoctor"` in package.json.
 
+## Machine
+
+Dev servers, watchers and test runners keep running after the terminal (or the agent that started them) is gone. They hold ports, eat RAM and pile up.
+
+```bash
+npx repodoctor machine
+```
+
+```
+  🩺 RepoDoctor  machine
+
+  Node processes  4 running, 5.1 GB
+    ✗ 24312  vite      shop      15h 32m   27 MB  :5173  parent process is gone
+    ✗ 18220  next dev  blog       2d 4h   1.2 GB  :3000  running for 2d 4h
+      71184  next dev  dashboard  6h 9m   2.8 GB  :3001
+      60112  tsc -w    dashboard     3m   120 MB         via npm run typecheck
+
+  Forgotten node_modules  2.3 GB in ~/projects, untouched for 30+ days
+      old-landing     1.1 GB  41 days ago
+      hackathon-2025  1.2 GB  13 months ago
+
+  Can free 1.2 GB of RAM and 2.3 GB of disk
+    $ npx repodoctor machine --clean
+```
+
+`--clean` lets you pick what to stop and which `node_modules` (plus `.next`, `.turbo` and other build caches) to delete; the abandoned ones are preselected. It only ever touches node, bun and deno processes, never your agent, and checks that a pid still belongs to the same process right before stopping it. A process is stopped together with everything it started.
+
+For scripts: `repodoctor machine --clean --yes --older-than 2h` stops abandoned processes older than two hours without asking. `--yes` refuses to run without `--older-than`, and never deletes folders.
+
+`node_modules` are searched in the given folder, or next to the current project if you run it inside one. Works on Windows, macOS and Linux.
+
 ## Options
 
 ```
 repodoctor [dir]
-repodoctor init [dir]   infer structure rules (--print to preview, --force to overwrite)
+repodoctor init [dir]     infer structure rules (--print to preview, --force to overwrite)
+repodoctor machine [dir]  abandoned node processes and forgotten node_modules (--clean, --json)
 
   --quick          skip slow checks (outdated dependencies hit the registry)
   -v, --verbose    list every issue, not just the summary
   --all            show all recommendations, not the top 5
   --json           machine-readable report
   --min-score <n>  exit with code 1 below this score
+  --no-machine     leave this computer's processes out of the score (automatic when CI is set)
 ```
 
 In CI:
@@ -136,11 +175,11 @@ For coding agents, `--json` gives the full list of issues with files and fix com
 
 ## Score
 
-The project score is split into categories: dependencies 20, structure 20, types and linting 15, tests 15, security and config 15, performance 15. A check that doesn't apply (no env vars, no TypeScript files) is left out instead of counting as a pass. The overall score is project 60% and repository 25%. Machine checks are coming and will take the remaining 15%.
+The project score is split into categories: dependencies 20, structure 20, types and linting 15, tests 15, security and config 15, performance 15. A check that doesn't apply (no env vars, no TypeScript files) is left out instead of counting as a pass. The overall score is project 60%, repository 25% and machine 15%.
 
 ## Roadmap
 
-- `repodoctor machine`: dev servers, watchers and node processes left running after you (or your agent) are done, ports they hold, forgotten `node_modules`
+- performance: heavy dependencies, bundle size, the biggest files
 - `repodoctor diff main`: how a branch changed the score
 - GitHub Action with a PR comment, badge
 - `repodoctor fix` for the safe fixes

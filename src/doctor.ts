@@ -5,6 +5,7 @@ import * as quality from './checks/quality.js';
 import * as security from './checks/security.js';
 import * as structure from './checks/structure.js';
 import { createContext, type Context } from './context.js';
+import * as machine from './machine/checks.js';
 import * as repo from './repo/checks.js';
 import * as layout from './structure/checks.js';
 import { checkScore, checkWeight, levelScore, overallScore } from './score.js';
@@ -36,6 +37,9 @@ export const CHECKS: Check[] = [
   repo.license,
   repo.ci,
 ];
+
+// about the computer, not the project; off in CI where there's nothing to clean up
+export const MACHINE_CHECKS: Check[] = [machine.processes, machine.memory, machine.ports];
 
 export interface Recommendation {
   check: string;
@@ -103,15 +107,18 @@ function stackOf(ctx: Context): string[] {
   return stack;
 }
 
-export async function diagnose(root: string, opts: { quick?: boolean; checks?: Check[] } = {}): Promise<Report> {
+export async function diagnose(root: string, opts: { quick?: boolean; checks?: Check[]; machine?: boolean } = {}): Promise<Report> {
   const start = performance.now();
   const ctx = await createContext(root, opts);
-  const selected = (opts.checks ?? CHECKS).filter((c) => !(ctx.quick && c.slow));
+  const withMachine = opts.machine ?? !process.env.CI;
+  const all = opts.checks ?? [...CHECKS, ...(withMachine ? MACHINE_CHECKS : [])];
+  const selected = all.filter((c) => !(ctx.quick && c.slow));
   const checks = await Promise.all(selected.map((c) => runCheck(c, ctx)));
 
   const levels = {
     project: levelScore('project', checks),
     repo: levelScore('repo', checks),
+    machine: levelScore('machine', checks),
   };
   const recommendations = recommend(checks);
   const notes: string[] = [];

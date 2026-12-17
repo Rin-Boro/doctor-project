@@ -3,7 +3,7 @@ import type { Category, CheckOutcome, Level } from './types.js';
 export const WEIGHTS: Record<Level, Partial<Record<Category, number>>> = {
   project: { dependencies: 20, structure: 20, types: 15, testing: 15, security: 15, performance: 15 },
   repo: { security: 40, git: 30, docs: 15, ci: 15 },
-  machine: {},
+  machine: { processes: 50, memory: 30, ports: 20 },
 };
 
 export const LEVEL_WEIGHTS: Record<Level, number> = { project: 60, repo: 25, machine: 15 };

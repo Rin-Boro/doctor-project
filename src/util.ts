@@ -1,7 +1,13 @@
 export function plural(n: number, word: string): string {
   if (n === 1) return `1 ${word}`;
-  const many = word.endsWith('y') ? `${word.slice(0, -1)}ies` : `${word}s`;
+  const many = /[^aeiou]y$/.test(word) ? `${word.slice(0, -1)}ies` : /(s|x|ch|sh)$/.test(word) ? `${word}es` : `${word}s`;
   return `${n} ${many}`;
+}
+
+export function bytes(n: number): string {
+  if (n >= 1e9) return `${(n / 1e9).toFixed(1)} GB`;
+  if (n >= 1e6) return `${Math.round(n / 1e6)} MB`;
+  return `${Math.round(n / 1e3)} KB`;
 }
 
 export function list(items: string[], max = 3): string {
