@@ -1,6 +1,8 @@
 import { basename } from 'node:path';
 import { performance } from 'node:perf_hooks';
 import * as deps from './checks/dependencies.js';
+import * as measure from './checks/measure.js';
+import * as perf from './checks/performance.js';
 import * as quality from './checks/quality.js';
 import * as security from './checks/security.js';
 import * as structure from './checks/structure.js';
@@ -28,6 +30,13 @@ export const CHECKS: Check[] = [
   security.envValidation,
   security.lockfile,
   quality.tests,
+  perf.heavyDeps,
+  perf.devInDeps,
+  perf.bundle,
+  perf.bigFiles,
+  perf.assets,
+  measure.buildTime,
+  measure.testTime,
   repo.gitRepo,
   repo.gitignore,
   security.secrets,
@@ -107,13 +116,18 @@ function stackOf(ctx: Context): string[] {
   return stack;
 }
 
-export async function diagnose(root: string, opts: { quick?: boolean; checks?: Check[]; machine?: boolean } = {}): Promise<Report> {
+export async function diagnose(
+  root: string,
+  opts: { quick?: boolean; checks?: Check[]; machine?: boolean; measure?: boolean } = {},
+): Promise<Report> {
   const start = performance.now();
   const ctx = await createContext(root, opts);
   const withMachine = opts.machine ?? !process.env.CI;
   const all = opts.checks ?? [...CHECKS, ...(withMachine ? MACHINE_CHECKS : [])];
-  const selected = all.filter((c) => !(ctx.quick && c.slow));
-  const checks = await Promise.all(selected.map((c) => runCheck(c, ctx)));
+  const selected = all.filter((c) => !(ctx.quick && c.slow) && (opts.measure || !c.measure));
+  const checks = await Promise.all(selected.filter((c) => !c.measure).map((c) => runCheck(c, ctx)));
+  // one at a time and after everything else, so nothing competes with them for CPU
+  for (const c of selected.filter((c) => c.measure)) checks.push(await runCheck(c, ctx));
 
   const levels = {
     project: levelScore('project', checks),

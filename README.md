@@ -51,6 +51,8 @@ Each recommendation shows how many points it brings back, and they're sorted so 
 - lockfile: missing, uncommitted, or several package managers at once; pinned Node version
 - tests: runner, test files, `test` script
 - project structure: components in the wrong folder, imports going the wrong way between layers, file naming, stray folders like `utils2` (see below)
+- performance: dependencies with lighter alternatives (moment, the whole of lodash, aws-sdk v2), dev tools in `dependencies`, files over 1000 lines, oversized images, videos and fonts
+- bundle size: initial JS of an existing production build (Next.js per route, Vite and other static builds by what `index.html` loads), gzipped
 
 **Machine**
 
@@ -162,6 +164,7 @@ repodoctor machine [dir]  abandoned node processes and forgotten node_modules (-
   --all            show all recommendations, not the top 5
   --json           machine-readable report
   --min-score <n>  exit with code 1 below this score
+  --measure        run the build and test scripts: time, peak memory, and whether they pass at all
   --no-machine     leave this computer's processes out of the score (automatic when CI is set)
 ```
 
@@ -171,6 +174,8 @@ In CI:
 npx repodoctor --quick --min-score 70
 ```
 
+`--measure` runs `build` and `test` one after another once the other checks are done, with `CI=1` so test runners don't stay in watch mode. Nothing is built otherwise: the bundle check only reads what's already in `.next` or `dist`, and says so when the build is older than the code.
+
 For coding agents, `--json` gives the full list of issues with files and fix commands. Ask the agent to run it after a task and fix what it finds.
 
 ## Score
@@ -179,7 +184,7 @@ The project score is split into categories: dependencies 20, structure 20, types
 
 ## Roadmap
 
-- performance: heavy dependencies, bundle size, the biggest files
+- dev server memory over time
 - `repodoctor diff main`: how a branch changed the score
 - GitHub Action with a PR comment, badge
 - `repodoctor fix` for the safe fixes

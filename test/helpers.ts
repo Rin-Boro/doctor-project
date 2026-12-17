@@ -5,13 +5,13 @@ import { dirname, join } from 'node:path';
 
 const made: string[] = [];
 
-export function fixture(files: Record<string, string | object>, opts: { git?: boolean; force?: string[] } = {}): string {
+export function fixture(files: Record<string, string | Buffer | object>, opts: { git?: boolean; force?: string[] } = {}): string {
   const root = mkdtempSync(join(tmpdir(), 'repodoctor-test-'));
   made.push(root);
   for (const [name, content] of Object.entries(files)) {
     const file = join(root, name);
     mkdirSync(dirname(file), { recursive: true });
-    writeFileSync(file, typeof content === 'string' ? content : JSON.stringify(content, null, 2));
+    writeFileSync(file, typeof content === 'string' || Buffer.isBuffer(content) ? content : JSON.stringify(content, null, 2));
   }
   if (opts.git) {
     const git = (...args: string[]) => execFileSync('git', args, { cwd: root, stdio: 'ignore' });

@@ -40,6 +40,8 @@ export interface Check {
   level: Level;
   category: Category;
   slow?: boolean;
+  // runs the project's own scripts; only with --measure
+  measure?: boolean;
   run(ctx: Context): Promise<Result>;
 }
 

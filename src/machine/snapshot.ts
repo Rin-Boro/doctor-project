@@ -67,7 +67,7 @@ export function parseClock(s: string): number {
   return Number(days) * 86400 + (parts[0] ?? 0) + (parts[1] ?? 0) * 60 + (parts[2] ?? 0) * 3600;
 }
 
-async function unixProcs(): Promise<Proc[]> {
+async function unixProcs(light: boolean): Promise<Proc[]> {
   const opts = { cwd: process.cwd(), timeout: 15_000 };
   // comm can contain spaces on mac, so it goes last and the full command comes from a second call.
   // each field gets its own -o: in "pid=,ppid=" BSD ps takes everything after = as the header
@@ -97,7 +97,7 @@ async function unixProcs(): Promise<Proc[]> {
       cmd: commands.get(pid),
     });
   }
-  await addCwd(procs.filter(isNode));
+  if (!light) await addCwd(procs.filter(isNode));
   return procs;
 }
 
@@ -187,11 +187,13 @@ export function treeOf(snap: Snapshot, root: Proc): Proc[] {
   return out;
 }
 
-export async function snapshot(): Promise<Snapshot> {
+// light: just the process list, for polling
+export async function snapshot(opts: { light?: boolean } = {}): Promise<Snapshot> {
   const win = process.platform === 'win32';
+  const empty = new Map<number, number[]>();
   const [procs, ports] = await Promise.all([
-    win ? windowsProcs() : unixProcs(),
-    (win ? windowsPorts() : unixPorts()).catch(() => new Map()),
+    win ? windowsProcs() : unixProcs(Boolean(opts.light)),
+    opts.light ? empty : (win ? windowsPorts() : unixPorts()).catch(() => empty),
   ]);
   return { procs: new Map(procs.map((p) => [p.pid, p])), ports, taken: Date.now() };
 }

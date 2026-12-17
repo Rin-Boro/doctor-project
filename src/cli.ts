@@ -21,6 +21,7 @@ cli
   .option('-v, --verbose', 'Show every issue found')
   .option('--all', 'Show all recommendations')
   .option('--min-score <n>', 'Exit with code 1 if the score is lower')
+  .option('--measure', 'Run the build and test scripts to time them and record peak memory')
   .option('--no-machine', 'Leave out node processes running on this computer (off in CI anyway)')
   .action(async (dir: string | undefined, opts) => {
     const root = resolve(dir ?? '.');
@@ -28,7 +29,7 @@ cli
       console.error(`No such directory: ${root}`);
       process.exit(2);
     }
-    const report = await diagnose(root, { quick: opts.quick, machine: opts.machine === false ? false : undefined });
+    const report = await diagnose(root, { quick: opts.quick, measure: opts.measure, machine: opts.machine === false ? false : undefined });
 
     if (opts.json) {
       process.stdout.write(`${JSON.stringify({ version, ...report }, null, 2)}\n`);
