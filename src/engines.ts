@@ -1,0 +1,119 @@
+import { createRequire } from 'node:module';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { once, type Context } from './context.js';
+import { run } from './exec.js';
+
+const require = createRequire(import.meta.url);
+
+// some packages don't export ./package.json, so walk up from the entry point
+function binOf(pkg: string, rel: string): string {
+  let dir = dirname(require.resolve(pkg));
+  while (!existsSync(join(dir, 'package.json')) || JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')).name !== pkg) {
+    const up = dirname(dir);
+    if (up === dir) throw new Error(`cannot find ${pkg}`);
+    dir = up;
+  }
+  return join(dir, rel);
+}
+
+interface KnipItem {
+  name: string;
+}
+
+export interface KnipReport {
+  files: string[];
+  dependencies: { name: string; file: string }[];
+  devDependencies: { name: string; file: string }[];
+  unlisted: { name: string; file: string }[];
+  exports: { name: string; file: string }[];
+}
+
+interface KnipRawIssue {
+  file: string;
+  files?: KnipItem[];
+  dependencies?: KnipItem[];
+  devDependencies?: KnipItem[];
+  unlisted?: KnipItem[];
+  exports?: KnipItem[];
+  types?: KnipItem[];
+}
+
+export function knip(ctx: Context): Promise<KnipReport | null> {
+  return once(ctx, 'knip', async () => {
+    const r = await run(process.execPath, [binOf('knip', 'bin/knip.js'), '--reporter', 'json', '--no-progress', '--no-exit-code'], {
+      cwd: ctx.root,
+      timeout: 120_000,
+    });
+    const start = r.stdout.indexOf('{');
+    if (start < 0) return null;
+    let raw: { files?: string[]; issues?: KnipRawIssue[] };
+    try {
+      raw = JSON.parse(r.stdout.slice(start));
+    } catch {
+      return null;
+    }
+    const report: KnipReport = { files: [], dependencies: [], devDependencies: [], unlisted: [], exports: [] };
+    const files = new Set(raw.files ?? []);
+    for (const issue of raw.issues ?? []) {
+      for (const f of issue.files ?? []) files.add(f.name || issue.file);
+      for (const key of ['dependencies', 'devDependencies', 'unlisted', 'exports'] as const) {
+        for (const item of issue[key] ?? []) report[key].push({ name: item.name, file: issue.file });
+      }
+      for (const item of issue.types ?? []) report.exports.push({ name: item.name, file: issue.file });
+    }
+    report.files = [...files].map((f) => f.replace(/\\/g, '/'));
+    return report;
+  });
+}
+
+// outside a git repo jscpd has no .gitignore to go by
+const IGNORE = [
+  '**/node_modules/**',
+  '**/dist/**',
+  '**/build/**',
+  '**/out/**',
+  '**/.next/**',
+  '**/.nuxt/**',
+  '**/coverage/**',
+  '**/*.min.js',
+  '**/*.test.*',
+  '**/*.spec.*',
+  '**/__tests__/**',
+  '**/fixtures/**',
+].join(',');
+
+export interface Clone {
+  lines: number;
+  a: string;
+  b: string;
+}
+
+export interface CpdReport {
+  percentage: number;
+  clones: Clone[];
+}
+
+export function jscpd(ctx: Context): Promise<CpdReport | null> {
+  return once(ctx, 'jscpd', async () => {
+    const out = mkdtempSync(join(tmpdir(), 'repodoctor-'));
+    try {
+      await run(
+        process.execPath,
+        [binOf('jscpd', 'run-jscpd.js'), '.', '-r', 'json', '-o', out, '-s', '-f', 'javascript,typescript,jsx,tsx', '-i', IGNORE],
+        { cwd: ctx.root, timeout: 60_000 },
+      );
+      const report = JSON.parse(readFileSync(join(out, 'jscpd-report.json'), 'utf8'));
+      const loc = (f: { name: string; start: number; end: number }) => `${f.name.replace(/\\/g, '/')}:${f.start}-${f.end}`;
+      return {
+        percentage: report.statistics?.total?.percentage ?? 0,
+        clones: (report.duplicates ?? []).map((d: any) => ({ lines: d.lines, a: loc(d.firstFile), b: loc(d.secondFile) })),
+      };
+    } catch {
+      return null;
+    } finally {
+      rmSync(out, { recursive: true, force: true });
+    }
+  });
+}

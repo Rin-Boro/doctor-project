@@ -1,0 +1,49 @@
+{
+  "name": "repodoctor",
+  "version": "0.1.0",
+  "description": "Health check for JS/TS projects: code, repo and the machine you develop on.",
+  "type": "module",
+  "bin": {
+    "repodoctor": "dist/cli.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "dev": "tsc -p tsconfig.json --watch",
+    "test": "vitest run",
+    "prepublishOnly": "npm run build && npm test",
+    "lint": "eslint .",
+    "format": "prettier --write src test"
+  },
+  "keywords": [
+    "cli",
+    "health",
+    "lint",
+    "dependencies",
+    "circular",
+    "unused",
+    "audit"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "cac": "^7.1.1",
+    "jscpd": "^5.4.3",
+    "knip": "^6.56.2",
+    "madge": "^8.0.0",
+    "picocolors": "^1.1.1",
+    "typescript": "^5.9.3"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^26.6.12",
+    "eslint": "^10.17.0",
+    "prettier": "^3.10.3",
+    "typescript-eslint": "^8.76.0",
+    "vitest": "^5.1.2"
+  }
+}

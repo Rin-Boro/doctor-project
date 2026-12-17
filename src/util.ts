@@ -1,0 +1,40 @@
+export function plural(n: number, word: string): string {
+  if (n === 1) return `1 ${word}`;
+  const many = word.endsWith('y') ? `${word.slice(0, -1)}ies` : `${word}s`;
+  return `${n} ${many}`;
+}
+
+export function list(items: string[], max = 3): string {
+  return items.length > max ? `${items.slice(0, max).join(', ')}…` : items.join(', ');
+}
+
+// tsconfig and friends allow comments and trailing commas
+export function parseJsonc<T = any>(text: string): T | null {
+  let out = '';
+  let inString = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (inString) {
+      out += ch;
+      if (ch === '\\') out += text[++i] ?? '';
+      else if (ch === '"') inString = false;
+    } else if (ch === '"') {
+      inString = true;
+      out += ch;
+    } else if (ch === '/' && text[i + 1] === '/') {
+      while (i < text.length && text[i] !== '\n') i++;
+      out += '\n';
+    } else if (ch === '/' && text[i + 1] === '*') {
+      i = text.indexOf('*/', i + 2);
+      if (i < 0) break;
+      i++;
+    } else {
+      out += ch;
+    }
+  }
+  try {
+    return JSON.parse(out.replace(/,(\s*[}\]])/g, '$1'));
+  } catch {
+    return null;
+  }
+}

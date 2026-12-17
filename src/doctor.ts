@@ -1,0 +1,126 @@
+import { basename } from 'node:path';
+import { performance } from 'node:perf_hooks';
+import * as deps from './checks/dependencies.js';
+import * as quality from './checks/quality.js';
+import * as security from './checks/security.js';
+import * as structure from './checks/structure.js';
+import { createContext, type Context } from './context.js';
+import * as repo from './repo/checks.js';
+import { checkScore, checkWeight, levelScore, overallScore } from './score.js';
+import type { Check, CheckOutcome, Level } from './types.js';
+
+export const CHECKS: Check[] = [
+  quality.typescript,
+  quality.lint,
+  quality.formatter,
+  deps.installed,
+  deps.outdated,
+  deps.unused,
+  structure.circular,
+  structure.deadCode,
+  structure.duplicates,
+  security.envValidation,
+  security.lockfile,
+  quality.tests,
+  repo.gitRepo,
+  repo.gitignore,
+  security.secrets,
+  repo.committedEnv,
+  repo.largeFiles,
+  repo.readme,
+  repo.license,
+  repo.ci,
+];
+
+export interface Recommendation {
+  check: string;
+  severity: 'error' | 'warn';
+  text: string;
+  command?: string;
+  minutes: number;
+  // score points it would bring back
+  gain: number;
+}
+
+export interface Report {
+  name: string;
+  root: string;
+  stack: string[];
+  notes: string[];
+  score: number;
+  levels: Partial<Record<Level, number | null>>;
+  checks: CheckOutcome[];
+  recommendations: Recommendation[];
+  minutes: number;
+  ms: number;
+}
+
+async function runCheck(check: Check, ctx: Context): Promise<CheckOutcome> {
+  const start = performance.now();
+  try {
+    const result = await check.run(ctx);
+    return { ...result, id: check.id, level: check.level, category: check.category, ms: Math.round(performance.now() - start) };
+  } catch (err) {
+    return {
+      id: check.id,
+      level: check.level,
+      category: check.category,
+      status: 'skip',
+      summary: `${check.id} failed: ${(err as Error).message}`,
+      ms: Math.round(performance.now() - start),
+    };
+  }
+}
+
+function recommend(checks: CheckOutcome[]): Recommendation[] {
+  const recs = checks
+    .filter((o) => (o.status === 'warn' || o.status === 'error') && o.advice)
+    .map((o) => ({
+      check: o.id,
+      severity: o.status as 'error' | 'warn',
+      text: o.advice!,
+      command: o.command,
+      minutes: o.minutes ?? 5,
+      gain: Math.round(checkWeight(o, checks) * (1 - checkScore(o)) * 10) / 10,
+    }));
+  // errors first, then the most points per minute of work
+  return recs.sort((a, b) => {
+    if (a.severity !== b.severity) return a.severity === 'error' ? -1 : 1;
+    return b.gain / b.minutes - a.gain / a.minutes;
+  });
+}
+
+function stackOf(ctx: Context): string[] {
+  const stack = [...ctx.frameworks];
+  if (ctx.typescript) stack.push('typescript');
+  if (ctx.pkg) stack.push(ctx.pm);
+  if (ctx.monorepo) stack.push('monorepo');
+  return stack;
+}
+
+export async function diagnose(root: string, opts: { quick?: boolean; checks?: Check[] } = {}): Promise<Report> {
+  const start = performance.now();
+  const ctx = await createContext(root, opts);
+  const selected = (opts.checks ?? CHECKS).filter((c) => !(ctx.quick && c.slow));
+  const checks = await Promise.all(selected.map((c) => runCheck(c, ctx)));
+
+  const levels = {
+    project: levelScore('project', checks),
+    repo: levelScore('repo', checks),
+  };
+  const recommendations = recommend(checks);
+  const notes: string[] = [];
+  if (levels.project == null) notes.push('No package.json or JS/TS sources found, so only repository checks apply.');
+  return {
+    name: ctx.pkg?.name ?? basename(root),
+    root,
+    stack: stackOf(ctx),
+    notes,
+    score: overallScore(levels),
+    levels,
+    checks,
+    recommendations,
+    minutes: recommendations.reduce((s, r) => s + r.minutes, 0),
+    ms: Math.round(performance.now() - start),
+  };
+}

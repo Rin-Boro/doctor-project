@@ -1,0 +1,29 @@
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+
+const made: string[] = [];
+
+export function fixture(files: Record<string, string | object>, opts: { git?: boolean; force?: string[] } = {}): string {
+  const root = mkdtempSync(join(tmpdir(), 'repodoctor-test-'));
+  made.push(root);
+  for (const [name, content] of Object.entries(files)) {
+    const file = join(root, name);
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, typeof content === 'string' ? content : JSON.stringify(content, null, 2));
+  }
+  if (opts.git) {
+    const git = (...args: string[]) => execFileSync('git', args, { cwd: root, stdio: 'ignore' });
+    git('init', '-q');
+    git('add', '-A');
+    // files a careless commit would sneak past .gitignore
+    if (opts.force?.length) git('add', '-f', ...opts.force);
+    git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'init');
+  }
+  return root;
+}
+
+export function cleanup() {
+  for (const dir of made.splice(0)) rmSync(dir, { recursive: true, force: true });
+}
