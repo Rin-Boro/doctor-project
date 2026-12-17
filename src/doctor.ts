@@ -6,6 +6,7 @@ import * as security from './checks/security.js';
 import * as structure from './checks/structure.js';
 import { createContext, type Context } from './context.js';
 import * as repo from './repo/checks.js';
+import * as layout from './structure/checks.js';
 import { checkScore, checkWeight, levelScore, overallScore } from './score.js';
 import type { Check, CheckOutcome, Level } from './types.js';
 
@@ -19,6 +20,10 @@ export const CHECKS: Check[] = [
   structure.circular,
   structure.deadCode,
   structure.duplicates,
+  layout.placement,
+  layout.boundaries,
+  layout.naming,
+  layout.drift,
   security.envValidation,
   security.lockfile,
   quality.tests,

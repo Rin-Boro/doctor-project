@@ -36,11 +36,13 @@
     "knip": "^6.56.2",
     "madge": "^8.0.0",
     "picocolors": "^1.1.1",
+    "picomatch": "^4.0.7",
     "typescript": "^5.9.3"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@types/node": "^26.6.12",
+    "@types/picomatch": "^4.0.3",
     "eslint": "^10.17.0",
     "prettier": "^3.10.3",
     "typescript-eslint": "^8.76.0",

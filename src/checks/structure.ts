@@ -1,12 +1,7 @@
-import { existsSync } from 'node:fs';
-import { join } from 'node:path';
-import madge from 'madge';
 import { sourceFiles, TEST_RE } from '../context.js';
-import { jscpd, knip } from '../engines.js';
+import { importGraph, jscpd, knip } from '../engines.js';
 import type { Check } from '../types.js';
 import { plural } from '../util.js';
-
-const EXCLUDE = [/node_modules/, /(^|[\\/])(dist|build|out|coverage|\.next|\.nuxt)[\\/]/, /\.d\.ts$/];
 
 export const circular: Check = {
   id: 'circular',
@@ -16,26 +11,12 @@ export const circular: Check = {
     const files = sourceFiles(ctx);
     if (!files.length) return { status: 'skip', summary: 'No source files' };
 
-    const base = existsSync(join(ctx.root, 'src')) ? join(ctx.root, 'src') : ctx.root;
-    const tsConfig = join(ctx.root, 'tsconfig.json');
-    // type-only imports are erased at compile time, so they can't form a runtime cycle
-    const detective = { skipTypeImports: true };
-    let cycles: string[][];
-    try {
-      const res = await madge(base, {
-        baseDir: ctx.root,
-        fileExtensions: ['ts', 'tsx', 'js', 'jsx', 'mjs', 'cjs', 'mts', 'cts'],
-        excludeRegExp: EXCLUDE,
-        tsConfig: existsSync(tsConfig) ? tsConfig : undefined,
-        detectiveOptions: { ts: detective, tsx: detective, es6: detective },
-      });
-      cycles = res.circular();
-    } catch {
-      return { status: 'skip', summary: 'Could not build the import graph' };
-    }
+    const graph = await importGraph(ctx);
+    if (!graph) return { status: 'skip', summary: 'Could not build the import graph' };
+    const cycles = graph.cycles;
 
     if (!cycles.length) return { status: 'ok', summary: 'No circular dependencies' };
-    const show = (c: string[]) => [...c, c[0]].map((f) => f.replace(/\\/g, '/')).join(' → ');
+    const show = (c: string[]) => [...c, c[0]].join(' → ');
     const shortest = [...cycles].sort((a, b) => a.length - b.length)[0];
     return {
       status: 'error',

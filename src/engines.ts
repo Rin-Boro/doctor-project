@@ -1,8 +1,9 @@
+import madge from 'madge';
 import { createRequire } from 'node:module';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { once, type Context } from './context.js';
+import { once, sourceFiles, type Context } from './context.js';
 import { run } from './exec.js';
 
 const require = createRequire(import.meta.url);
@@ -114,6 +115,40 @@ export function jscpd(ctx: Context): Promise<CpdReport | null> {
       return null;
     } finally {
       rmSync(out, { recursive: true, force: true });
+    }
+  });
+}
+
+const GRAPH_EXCLUDE = [/node_modules/, /(^|[\\/])(dist|build|out|coverage|\.next|\.nuxt)[\\/]/, /\.d\.ts$/];
+
+export interface ImportGraph {
+  // file -> files it imports, relative to the project root
+  edges: Record<string, string[]>;
+  cycles: string[][];
+}
+
+export function importGraph(ctx: Context): Promise<ImportGraph | null> {
+  return once(ctx, 'graph', async () => {
+    const tsConfig = join(ctx.root, 'tsconfig.json');
+    // type-only imports are erased at compile time, so they can't form a runtime cycle
+    const detective = { skipTypeImports: true };
+    try {
+      // the file list already respects .gitignore, unlike madge's own directory walk
+      const files = sourceFiles(ctx).map((f) => join(ctx.root, f));
+      if (!files.length) return { edges: {}, cycles: [] };
+      const res = await madge(files, {
+        baseDir: ctx.root,
+        fileExtensions: ['ts', 'tsx', 'js', 'jsx', 'mjs', 'cjs', 'mts', 'cts'],
+        excludeRegExp: GRAPH_EXCLUDE,
+        tsConfig: existsSync(tsConfig) ? tsConfig : undefined,
+        detectiveOptions: { ts: detective, tsx: detective, es6: detective },
+      });
+      const slash = (f: string) => f.replace(/\\/g, '/');
+      const edges: Record<string, string[]> = {};
+      for (const [file, deps] of Object.entries(res.obj())) edges[slash(file)] = deps.map(slash);
+      return { edges, cycles: res.circular().map((c) => c.map(slash)) };
+    } catch {
+      return null;
     }
   });
 }
