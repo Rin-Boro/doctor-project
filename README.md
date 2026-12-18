@@ -188,6 +188,7 @@ repodoctor diff [base]    compare with a branch or commit (main by default)
 repodoctor fix [dir]      apply the fixes that need no judgement (--yes, --dry-run)
 repodoctor init [dir]     infer structure rules (--print to preview, --force to overwrite)
 repodoctor machine [dir]  abandoned node processes and forgotten node_modules (--clean, --json)
+repodoctor mcp            MCP server over stdio, for coding agents
 
   --quick          skip slow checks (outdated dependencies hit the registry)
   -v, --verbose    list every issue, not just the summary
@@ -273,7 +274,44 @@ Commit the file (or let a scheduled workflow do it) and point shields.io at it:
 ![health](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/<owner>/<repo>/main/.github/health.json)
 ```
 
-For coding agents, `--json` gives the full list of issues with files and fix commands. Ask the agent to run it after a task and fix what it finds.
+## Agents
+
+repodoctor runs as an MCP server, so a coding agent can check its own work, ask where a new file goes and clean up the servers it started.
+
+Claude Code:
+
+```bash
+claude mcp add repodoctor -- npx -y repodoctor mcp
+```
+
+Cursor, Windsurf and others (`mcp.json`):
+
+```json
+{
+  "mcpServers": {
+    "repodoctor": { "command": "npx", "args": ["-y", "repodoctor", "mcp"] }
+  }
+}
+```
+
+| Tool | What for |
+|---|---|
+| `check` | score and every problem with fix commands |
+| `diff` | what the current changes made better or worse than `main` |
+| `structure` | the project's folder and import rules; with `kind` and `name`, the path for a new component or hook |
+| `machine` | node processes left behind, with memory and ports |
+| `stop_processes` | stop some of them (marked destructive, so the client asks you first) |
+| `fix` | list the safe fixes, or apply them on a clean git tree |
+
+A few lines in `AGENTS.md` or `CLAUDE.md` make the agent actually use it:
+
+```md
+- Before creating a component or hook, ask repodoctor `structure` where it goes.
+- After a task, run repodoctor `diff` and fix whatever got worse.
+- Stop the dev servers you started; check with repodoctor `machine`.
+```
+
+Without MCP, `npx repodoctor --json` and `npx repodoctor diff --json` give the same data.
 
 ## Score
 
@@ -281,7 +319,8 @@ The project score is split into categories: dependencies 20, structure 20, types
 
 ## Roadmap
 
-- MCP server
+- HTML report
+- presets for NestJS and monorepos with several apps
 
 ## License
 

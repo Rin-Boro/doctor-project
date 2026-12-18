@@ -10,6 +10,7 @@ import { diagnose } from './doctor.js';
 import { readHistory, saveHistory, trendOf } from './history.js';
 import { fixCommand } from './fix/command.js';
 import { machineCommand } from './machine/command.js';
+import { serve } from './mcp.js';
 import { badge, renderDiffMarkdown, renderMarkdown } from './reporters/markdown.js';
 import { renderDiff, renderTerminal } from './reporters/terminal.js';
 import * as layout from './structure/checks.js';
@@ -126,6 +127,8 @@ cli
   .option('--no-modules', 'Skip the node_modules search')
   .option('--json', 'Print the result as JSON')
   .action((dir: string | undefined, opts) => machineCommand({ dir, ...opts }));
+
+cli.command('mcp', 'Run as an MCP server over stdio, for coding agents').action(() => serve(version));
 
 cli.help();
 cli.version(version);

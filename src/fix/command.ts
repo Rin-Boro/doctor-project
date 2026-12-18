@@ -15,6 +15,14 @@ export interface FixOptions {
   json?: boolean;
 }
 
+// fixes should land on a clean tree, so git diff shows exactly what they did
+export async function notUndoable(root: string): Promise<string | null> {
+  const status = await run('git', ['status', '--porcelain'], { cwd: root });
+  if (status.code !== 0) return 'Not a git repository, so fixes could not be undone.';
+  if (status.stdout.trim()) return 'There are uncommitted changes. Commit or stash them first, so the fixes are easy to review and undo.';
+  return null;
+}
+
 function fail(message: string): never {
   console.error(message);
   process.exit(2);
@@ -35,11 +43,8 @@ export async function fixCommand(opts: FixOptions) {
   if (interactive && !process.stdin.isTTY) fail('fix asks what to apply; without a terminal use --yes (safe fixes only) or --dry-run');
 
   if (!opts.dryRun && !opts.allowDirty) {
-    // every fix has to be one `git checkout .` away from undone
-    const status = await run('git', ['status', '--porcelain'], { cwd: root });
-    if (status.code !== 0) fail('Not a git repository, so fixes could not be undone. Pass --allow-dirty to go ahead anyway.');
-    if (status.stdout.trim())
-      fail('There are uncommitted changes. Commit or stash them first, so the fixes are easy to review and undo (or pass --allow-dirty).');
+    const blocker = await notUndoable(root);
+    if (blocker) fail(`${blocker} Pass --allow-dirty to go ahead anyway.`);
   }
 
   const ctx = await createContext(root, { quick: true });

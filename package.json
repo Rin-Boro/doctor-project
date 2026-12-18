@@ -32,13 +32,15 @@
   "license": "MIT",
   "dependencies": {
     "@clack/prompts": "^1.9.0",
+    "@modelcontextprotocol/sdk": "^1.32.3",
     "cac": "^7.1.1",
     "jscpd": "^5.4.3",
     "knip": "^6.56.2",
     "madge": "^8.0.0",
     "picocolors": "^1.1.1",
     "picomatch": "^4.0.7",
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
