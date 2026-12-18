@@ -1,6 +1,6 @@
 import { appendFileSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, posix } from 'node:path';
-import type { Context } from '../context.js';
+import { installed, type Context } from '../context.js';
 import { addDevCmd, removeCmd } from '../checks/dependencies.js';
 import { misplacedDevTools } from '../checks/performance.js';
 import { ENV_EXAMPLES, envUsage, NODE_PIN } from '../checks/security.js';
@@ -110,7 +110,7 @@ function envExample(ctx: Context): Fix[] {
 }
 
 async function unusedDeps(ctx: Context): Promise<Fix[]> {
-  if (!ctx.pkg) return [];
+  if (!ctx.pkg || !installed(ctx)) return [];
   const report = await knip(ctx);
   if (!report) return [];
   const deps = [...report.dependencies, ...report.devDependencies];

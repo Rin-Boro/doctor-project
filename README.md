@@ -67,7 +67,7 @@ Each recommendation shows how many points it brings back, and they're sorted so 
 - `.gitignore`, large files in git
 - README, LICENSE, CI
 
-Under the hood it uses [knip](https://knip.dev), [madge](https://github.com/pahen/madge) and [jscpd](https://jscpd.dev), so the results are what those tools would tell you, just in one place and with a score.
+Under the hood it uses [knip](https://knip.dev), [madge](https://github.com/pahen/madge) and [jscpd](https://jscpd.dev), so the results are what those tools would tell you, just in one place and with a score. Unused dependencies and code are only checked once `node_modules` is installed: without it knip can't load your tool configs and reports nearly everything as unused. For a published library, whatever its `exports` entry re-exports counts as public API, not dead code.
 
 ## Project structure
 

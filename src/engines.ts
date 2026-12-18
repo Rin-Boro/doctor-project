@@ -3,7 +3,7 @@ import { createRequire } from 'node:module';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { once, sourceFiles, type Context } from './context.js';
+import { once, publicEntries, sourceFiles, type Context } from './context.js';
 import { run } from './exec.js';
 
 const require = createRequire(import.meta.url);
@@ -70,6 +70,9 @@ export function knip(ctx: Context): Promise<KnipReport | null> {
     for (const key of ['dependencies', 'devDependencies', 'unlisted', 'exports'] as const) {
       report[key] = report[key].filter((d) => !ctx.ignored(d.file)) as never;
     }
+    // a library's entry exports are its API, used by whoever installs it
+    const api = publicEntries(ctx);
+    report.exports = report.exports.filter((e) => !api.has(e.file));
     return report;
   });
 }
@@ -87,6 +90,9 @@ const IGNORE = [
   '**/*.test.*',
   '**/*.spec.*',
   '**/__tests__/**',
+  '**/test/**',
+  '**/tests/**',
+  '**/e2e/**',
   '**/fixtures/**',
 ].join(',');
 

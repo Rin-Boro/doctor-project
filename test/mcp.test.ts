@@ -32,7 +32,7 @@ const app = () =>
       'src/pages/Home.tsx': "import { Card } from '../components/Card';\nexport default function Home() { return <Card />; }\n",
       'src/hooks/useCart.ts': 'export function useCart() { return 1; }\n',
     },
-    { git: true },
+    { git: true, installed: true },
   );
 
 describe('mcp', () => {

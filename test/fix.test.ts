@@ -58,7 +58,7 @@ describe('fixes', () => {
         '.env': 'DATABASE_URL=postgres://localhost/db\n',
         'src/index.ts': 'console.log(process.env.DATABASE_URL, process.env.API_KEY);\n',
       },
-      { git: true, force: ['.env'] },
+      { git: true, installed: true, force: ['.env'] },
     );
     const fixes = await planFixes(await createContext(root));
     const titles = fixes.map((f) => f.title);

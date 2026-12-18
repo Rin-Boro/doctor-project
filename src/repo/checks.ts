@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { envUsage } from '../checks/security.js';
 import type { Context } from '../context.js';
 import type { Check, Issue, Result } from '../types.js';
 import { list, plural } from '../util.js';
@@ -31,7 +32,9 @@ export function ignoreGaps(ctx: Context): string[] | null {
   const lines = readFileSync(file, 'utf8')
     .split(/\r?\n/)
     .map((l) => l.trim().replace(/^\//, '').replace(/\/$/, ''));
-  const must = ctx.pkg ? ['node_modules', '.env'] : ['.env'];
+  // .env only matters once something reads env vars or a .env file is around
+  const env = envUsage(ctx).vars.length > 0 || ctx.files.some((f) => /(^|\/)\.env(\.|$)/.test(f));
+  const must = [...(ctx.pkg ? ['node_modules'] : []), ...(env ? ['.env'] : [])];
   return must.filter(
     (p) => !lines.some((l) => l === p || l === `${p}*` || l === `${p}/` || (p === '.env' && /^\.env(\*|\.\*|\.local)?$/.test(l))),
   );

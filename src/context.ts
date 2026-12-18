@@ -1,5 +1,5 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
-import { join, relative, sep } from 'node:path';
+import { join, posix, relative, sep } from 'node:path';
 import picomatch from 'picomatch';
 import { loadConfig, type Config } from './config.js';
 import { run } from './exec.js';
@@ -83,9 +83,75 @@ export function readJson<T = unknown>(file: string): T | null {
   }
 }
 
+// a library may keep express in devDependencies just to run a test server
+const RUNTIME_ONLY = new Set(['express', 'fastify', '@nestjs/core']);
+
 export function frameworksOf(pkg: PackageJson | null): string[] {
   const deps = allDeps(pkg);
-  return FRAMEWORKS.filter(([dep]) => dep in deps).map(([, name]) => name);
+  return FRAMEWORKS.filter(([dep]) => (RUNTIME_ONLY.has(dep) ? dep in (pkg?.dependencies ?? {}) : dep in deps)).map(([, name]) => name);
+}
+
+// every package.json in the project, the root one first
+export function manifests(ctx: Context): PackageJson[] {
+  let list = ctx.cache.get('manifests') as PackageJson[] | undefined;
+  if (!list) {
+    const nested = ctx.files.filter((f) => f.endsWith('/package.json') && !f.includes('node_modules/'));
+    list = [ctx.pkg, ...nested.map((f) => readJson<PackageJson>(join(ctx.root, f)))].filter((p): p is PackageJson => Boolean(p));
+    ctx.cache.set('manifests', list);
+  }
+  return list;
+}
+
+// dependencies of the whole project: in a monorepo the tools often live in the apps, not the root
+export function projectDeps(ctx: Context): Record<string, string> {
+  return Object.assign({}, ...manifests(ctx).map(allDeps));
+}
+
+const BUILD_DIRS = new Set(['dist', 'distribution', 'build', 'lib', 'out', 'esm', 'cjs']);
+
+// source files behind a published package's main/exports: "./dist/index.js" comes from src/index.ts, source/index.ts or index.ts
+export function publicEntries(ctx: Context): Set<string> {
+  const pkg = ctx.pkg;
+  if (!pkg || pkg.private === true) return new Set();
+  const targets: string[] = [];
+  const collect = (v: unknown) => {
+    if (typeof v === 'string') targets.push(v);
+    else if (v && typeof v === 'object') Object.values(v).forEach(collect);
+  };
+  collect([pkg.main, pkg.module, pkg.types, pkg.typings, pkg.exports, pkg.bin]);
+  const stems = new Set<string>();
+  for (const t of targets) {
+    const parts = t
+      .replace(/^\.\//, '')
+      .replace(/(\.d)?\.[mc]?[jt]sx?$/, '')
+      .split('/');
+    stems.add(parts.join('/'));
+    if (BUILD_DIRS.has(parts[0])) {
+      stems.add(parts.slice(1).join('/'));
+      for (const dir of ['src', 'source', 'lib']) stems.add([dir, ...parts.slice(1)].join('/'));
+    }
+  }
+  const files = sourceFiles(ctx);
+  const api = new Set(files.filter((f) => stems.has(f.replace(/\.[mc]?[jt]sx?$/, ''))));
+  // whatever the entry re-exports is public too
+  const byStem = new Map(files.map((f) => [f.replace(/\.[mc]?[jt]sx?$/, ''), f]));
+  const queue = [...api];
+  while (queue.length) {
+    const file = queue.pop()!;
+    for (const m of readText(ctx, file).matchAll(/^export\s[^;]*?from\s+['"](\.{1,2}\/[^'"]+)['"]/gm)) {
+      const stem = posix.join(posix.dirname(file), m[1]).replace(/\.[mc]?[jt]sx?$/, '');
+      const target = byStem.get(stem) ?? byStem.get(`${stem}/index`);
+      if (target && !api.has(target)) {
+        api.add(target);
+        queue.push(target);
+      }
+    }
+  }
+  return api;
+}
+
+export function installed(ctx: Context): boolean {
+  return existsSync(join(ctx.root, 'node_modules'));
 }
 
 export function allDeps(pkg: PackageJson | null): Record<string, string> {
@@ -153,7 +219,7 @@ export async function createContext(root: string, opts: { quick?: boolean } = {}
     lockfiles,
     typescript: 'typescript' in deps || files.some((f) => /(^|\/)tsconfig\.json$/.test(f) || /\.(m|c)?tsx?$/.test(f)),
     frameworks: frameworksOf(pkg),
-    monorepo: Boolean(pkg?.workspaces) || existsSync(join(root, 'pnpm-workspace.yaml')) || existsSync(join(root, 'lerna.json')),
+    monorepo: Boolean(pkg?.workspaces) || pnpmWorkspace(root) || existsSync(join(root, 'lerna.json')),
     git,
     files,
     tracked,
@@ -175,6 +241,15 @@ export function matcher(globs: string[] | undefined): (file: string) => boolean 
   return (file) => m(file.replace(/:\d+(-\d+)?$/, ''));
 }
 
+// pnpm-workspace.yaml also holds settings (catalogs, onlyBuiltDependencies) in single-package projects
+function pnpmWorkspace(root: string): boolean {
+  try {
+    return /^packages:[ \t]*(\r?\n[ \t]*-|\[[ \t]*[^\]\s])/m.test(readFileSync(join(root, 'pnpm-workspace.yaml'), 'utf8'));
+  } catch {
+    return false;
+  }
+}
+
 // run something once per context and share the result between checks
 export function once<T>(ctx: Context, key: string, fn: () => Promise<T>): Promise<T> {
   let p = ctx.cache.get(key) as Promise<T> | undefined;
@@ -186,7 +261,7 @@ export function once<T>(ctx: Context, key: string, fn: () => Promise<T>): Promis
 }
 
 const SOURCE_RE = /\.(m|c)?(j|t)sx?$/;
-export const TEST_RE = /(\.|\/)(test|spec)\.(m|c)?(j|t)sx?$|(^|\/)__tests__\//;
+export const TEST_RE = /(\.|\/)(test|spec)\.(m|c)?(j|t)sx?$|(^|\/)(__tests__|test|tests|test-d|e2e)\/|\.test-d\.tsx?$/;
 
 export function sourceFiles(ctx: Context): string[] {
   return ctx.files.filter((f) => SOURCE_RE.test(f) && !f.endsWith('.d.ts'));

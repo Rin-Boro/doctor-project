@@ -1,6 +1,6 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { allDeps, readText, sourceFiles, TEST_RE, type Context } from '../context.js';
+import { allDeps, projectDeps, readText, sourceFiles, TEST_RE, type Context } from '../context.js';
 import type { Check, Issue, Status } from '../types.js';
 import { list, plural } from '../util.js';
 
@@ -71,7 +71,7 @@ export const envValidation: Check = {
     const { vars: names, validatedInCode } = envUsage(ctx);
     if (!names.length) return { status: 'skip', summary: 'No environment variables used' };
 
-    const lib = ENV_LIBS.find((d) => d in allDeps(ctx.pkg));
+    const lib = ENV_LIBS.find((d) => d in projectDeps(ctx));
     const example = ENV_EXAMPLES.find((f) => existsSync(join(ctx.root, f)));
 
     if (!lib && !validatedInCode) {
@@ -169,6 +169,15 @@ export const secrets: Check = {
 
 export const NODE_PIN = ['.nvmrc', '.node-version', '.tool-versions'];
 
+// libraries often turn lockfiles off so their tests run against what users will install
+function noLockfileOnPurpose(ctx: Context): boolean {
+  try {
+    return /^\s*package-lock\s*=\s*false/m.test(readFileSync(join(ctx.root, '.npmrc'), 'utf8'));
+  } catch {
+    return false;
+  }
+}
+
 export const lockfile: Check = {
   id: 'lockfile',
   level: 'project',
@@ -187,9 +196,9 @@ export const lockfile: Check = {
       issues.push({ message: `several lockfiles: ${ctx.lockfiles.join(', ')}` });
       advice = `Keep one package manager: delete ${ctx.lockfiles.filter((f) => !f.startsWith(ctx.pm)).join(', ') || ctx.lockfiles.slice(1).join(', ')}`;
       score = 0;
-    } else if (hasDeps && !ctx.lockfiles.length) {
+    } else if (hasDeps && !ctx.lockfiles.length && !noLockfileOnPurpose(ctx)) {
       status = 'warn';
-      issues.push({ message: 'no lockfile' });
+      issues.push({ message: 'No lockfile' });
       advice = 'Commit a lockfile so installs are reproducible';
       command = ctx.pm === 'npm' ? 'npm install' : `${ctx.pm} install`;
       score = 0.4;

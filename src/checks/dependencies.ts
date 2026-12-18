@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { allDeps, readJson, type Context, type PackageJson } from '../context.js';
+import { allDeps, installed as hasModules, readJson, type Context, type PackageJson } from '../context.js';
 import { knip } from '../engines.js';
 import { run } from '../exec.js';
 import type { Check } from '../types.js';
@@ -41,7 +41,7 @@ export const installed: Check = {
   async run(ctx) {
     if (!ctx.pkg) return { status: 'skip', summary: 'No package.json' };
     if (!Object.keys(allDeps(ctx.pkg)).length) return { status: 'skip', summary: 'No dependencies' };
-    if (existsSync(join(ctx.root, 'node_modules'))) return { status: 'ok', summary: 'Dependencies installed' };
+    if (hasModules(ctx)) return { status: 'ok', summary: 'Dependencies installed' };
     return {
       status: 'error',
       summary: 'Dependencies not installed',
@@ -58,6 +58,11 @@ export const unused: Check = {
   category: 'dependencies',
   async run(ctx) {
     if (!ctx.pkg) return { status: 'skip', summary: 'No package.json' };
+    if (!hasModules(ctx))
+      return {
+        status: 'skip',
+        summary: 'Install dependencies to check this: without them configs and plugins can’t be read and everything looks unused',
+      };
     const report = await knip(ctx);
     if (!report) return { status: 'skip', summary: 'Could not analyze dependency usage' };
 

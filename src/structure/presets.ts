@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import type { Context } from '../context.js';
+import { allDeps, type Context } from '../context.js';
 import type { Rule, StructureConfig } from '../config.js';
 
 const EXT = '{tsx,jsx,ts,js}';
@@ -148,6 +148,8 @@ export function detectPreset(ctx: Context): string | null {
     if (prefix(ctx, 'app') !== null) return 'nextjs-app';
     if (prefix(ctx, 'pages') !== null) return 'nextjs-pages';
   }
-  if (ctx.frameworks.includes('react') && existsSync(join(ctx.root, 'src'))) return 'vite-react';
+  // React Native apps lay out screens and navigation differently
+  const native = ['react-native', 'expo'].some((d) => d in allDeps(ctx.pkg));
+  if (ctx.frameworks.includes('react') && !native && existsSync(join(ctx.root, 'src'))) return 'vite-react';
   return null;
 }

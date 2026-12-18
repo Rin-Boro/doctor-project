@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
-import { allDeps, sourceFiles, TEST_RE, type Context } from '../context.js';
+import { installed, projectDeps, sourceFiles, TEST_RE, type Context } from '../context.js';
 import type { Check } from '../types.js';
 import { addDevCmd } from './dependencies.js';
 import { list, parseJsonc, plural } from '../util.js';
@@ -22,16 +22,24 @@ function resolveExtends(from: string, ext: string, root: string): string | null 
   return null;
 }
 
-function compilerOptions(file: string, root: string, depth = 0): Options {
+// missing: an extended config that couldn't be found, e.g. a shared tsconfig package before install
+function compilerOptions(file: string, root: string, depth = 0): { opts: Options; missing?: string } {
   const json = parseJsonc(readFileSync(file, 'utf8'));
-  if (!json || depth > 5) return {};
+  if (!json || depth > 5) return { opts: {} };
   let base: Options = {};
+  let missing: string | undefined;
   const exts = Array.isArray(json.extends) ? json.extends : json.extends ? [json.extends] : [];
   for (const ext of exts) {
     const p = resolveExtends(file, ext, root);
-    if (p) base = { ...base, ...compilerOptions(p, root, depth + 1) };
+    if (!p) {
+      missing ??= ext;
+      continue;
+    }
+    const inner = compilerOptions(p, root, depth + 1);
+    base = { ...base, ...inner.opts };
+    missing ??= inner.missing;
   }
-  return { ...base, ...json.compilerOptions };
+  return { opts: { ...base, ...json.compilerOptions }, missing };
 }
 
 export const typescript: Check = {
@@ -51,7 +59,9 @@ export const typescript: Check = {
         score: 0.4,
       };
     }
-    const configs = ctx.files.filter((f) => /(^|\/)tsconfig\.json$/.test(f));
+    let configs = ctx.files.filter((f) => /(^|\/)tsconfig\.json$/.test(f));
+    // JS projects type-checked through jsconfig.json (SvelteKit, Vite templates)
+    if (!configs.length) configs = ctx.files.filter((f) => /(^|\/)jsconfig\.json$/.test(f));
     if (!configs.length) {
       return {
         status: 'warn',
@@ -65,11 +75,20 @@ export const typescript: Check = {
 
     const loose: string[] = [];
     const partial: string[] = [];
+    const unknown: { file: string; ext: string }[] = [];
     for (const rel of configs) {
-      const opts = compilerOptions(join(ctx.root, rel), ctx.root);
+      const { opts, missing } = compilerOptions(join(ctx.root, rel), ctx.root);
       const off = ['strictNullChecks', 'noImplicitAny', 'strictFunctionTypes'].filter((k) => opts[k] === false);
-      if (opts.strict !== true) loose.push(rel);
+      if (opts.strict === undefined && missing) unknown.push({ file: rel, ext: missing });
+      else if (opts.strict !== true) loose.push(rel);
       else if (off.length) partial.push(`${rel} (${off.join(', ')} off)`);
+    }
+    if (unknown.length === configs.length) {
+      return {
+        status: 'skip',
+        // a package before install, or a generated file like .svelte-kit/tsconfig.json before the first build
+        summary: `Can't read TypeScript settings: ${unknown[0].file} extends ${unknown[0].ext}, which isn't there${installed(ctx) ? ' yet' : ' (install dependencies first)'}`,
+      };
     }
     const where = (files: string[]) => (configs.length > 1 ? ` in ${list(files)}` : '');
     if (loose.length) {
@@ -100,6 +119,22 @@ function hasAny(ctx: Context, names: string[]): string | undefined {
   return names.find((n) => existsSync(join(ctx.root, n)));
 }
 
+// in a monorepo each app may carry its own config
+function anywhere(ctx: Context, names: string[]): boolean {
+  if (hasAny(ctx, names)) return true;
+  if (!ctx.monorepo) return false;
+  const set = new Set(names);
+  return ctx.files.some((f) => set.has(f.slice(f.lastIndexOf('/') + 1)) && !f.includes('node_modules/'));
+}
+
+// xo and standard lint and enforce formatting in one go
+function styleLinter(ctx: Context): string | undefined {
+  const deps = projectDeps(ctx);
+  if ('xo' in deps || ctx.pkg?.xo) return 'xo';
+  if ('standard' in deps || 'ts-standard' in deps) return 'standard';
+  return undefined;
+}
+
 const ESLINT_FILES = ['js', 'mjs', 'cjs', 'ts', 'mts', 'cts']
   .map((e) => `eslint.config.${e}`)
   .concat(['.eslintrc', '.eslintrc.js', '.eslintrc.cjs', '.eslintrc.json', '.eslintrc.yml', '.eslintrc.yaml']);
@@ -110,9 +145,12 @@ export const lint: Check = {
   category: 'types',
   async run(ctx) {
     if (!sourceFiles(ctx).length) return { status: 'skip', summary: 'No source files' };
-    if (hasAny(ctx, ESLINT_FILES) || ctx.pkg?.eslintConfig) return { status: 'ok', summary: 'ESLint configured' };
-    if (hasAny(ctx, ['biome.json', 'biome.jsonc'])) return { status: 'ok', summary: 'Biome configured' };
-    if (hasAny(ctx, ['.oxlintrc.json']) || 'oxlint' in allDeps(ctx.pkg)) return { status: 'ok', summary: 'Oxlint configured' };
+    const deps = projectDeps(ctx);
+    if (anywhere(ctx, ESLINT_FILES) || ctx.pkg?.eslintConfig) return { status: 'ok', summary: 'ESLint configured' };
+    if (anywhere(ctx, ['biome.json', 'biome.jsonc']) || '@biomejs/biome' in deps) return { status: 'ok', summary: 'Biome configured' };
+    if (anywhere(ctx, ['.oxlintrc.json']) || 'oxlint' in deps) return { status: 'ok', summary: 'Oxlint configured' };
+    const style = styleLinter(ctx);
+    if (style) return { status: 'ok', summary: `${style} configured` };
     if (ctx.frameworks.includes('next') && Object.values(ctx.pkg?.scripts ?? {}).some((s) => s.includes('next lint'))) {
       return { status: 'ok', summary: 'Next.js lint configured' };
     }
@@ -144,8 +182,16 @@ export const formatter: Check = {
       'prettier.config.mjs',
       'prettier.config.cjs',
     ]);
-    if (prettier || ctx.pkg?.prettier || 'prettier' in allDeps(ctx.pkg)) return { status: 'ok', summary: 'Prettier configured' };
-    if (hasAny(ctx, ['biome.json', 'biome.jsonc', '.dprint.json', 'dprint.json'])) return { status: 'ok', summary: 'Formatter configured' };
+    const deps = projectDeps(ctx);
+    if (prettier || ctx.pkg?.prettier || 'prettier' in deps) return { status: 'ok', summary: 'Prettier configured' };
+    if (anywhere(ctx, ['biome.json', 'biome.jsonc', '.dprint.json', 'dprint.json']) || '@biomejs/biome' in deps || 'dprint' in deps) {
+      return { status: 'ok', summary: 'Formatter configured' };
+    }
+    const style = styleLinter(ctx);
+    if (style) return { status: 'ok', summary: `Formatting enforced by ${style}` };
+    if (['@stylistic/eslint-plugin', '@antfu/eslint-config', 'eslint-plugin-format'].some((d) => d in deps)) {
+      return { status: 'ok', summary: 'Formatting enforced by ESLint Stylistic' };
+    }
     return {
       status: 'warn',
       summary: 'No code formatter',
@@ -170,7 +216,7 @@ export const tests: Check = {
     const script = ctx.pkg?.scripts?.test ?? '';
     const placeholder = !script || script.includes('no test specified');
     const runner =
-      RUNNERS.find((r) => r in allDeps(ctx.pkg)) ?? (/node --test|bun test|deno test/.test(script) ? script.split(' ')[0] : undefined);
+      RUNNERS.find((r) => r in projectDeps(ctx)) ?? (/node --test|bun test|deno test/.test(script) ? script.split(' ')[0] : undefined);
 
     if (!testFiles.length && (!runner || placeholder)) {
       return {

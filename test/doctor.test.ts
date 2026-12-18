@@ -21,7 +21,7 @@ describe('broken project', () => {
       'package-lock.json': '{}',
       'yarn.lock': '',
     },
-    { git: true, force: ['.env'] },
+    { git: true, force: ['.env'], installed: true },
   );
 
   it('finds the expected problems', async () => {

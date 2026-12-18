@@ -1,4 +1,4 @@
-import { sourceFiles, TEST_RE } from '../context.js';
+import { installed, sourceFiles, TEST_RE } from '../context.js';
 import { importGraph, jscpd, knip } from '../engines.js';
 import type { Check } from '../types.js';
 import { plural } from '../util.js';
@@ -40,7 +40,8 @@ export const duplicates: Check = {
 
     const pct = Math.round(report.percentage * 10) / 10;
     if (!report.clones.length) return { status: 'ok', summary: 'No duplicated code' };
-    const status = pct >= 5 ? 'error' : pct >= 2 ? 'warn' : 'ok';
+    // a couple of copies in a small project make a big percentage, not a big problem
+    const status = pct >= 5 && report.clones.length >= 5 ? 'error' : pct >= 2 ? 'warn' : 'ok';
     const biggest = [...report.clones].sort((a, b) => b.lines - a.lines)[0];
     return {
       status,
@@ -59,6 +60,11 @@ export const deadCode: Check = {
   category: 'structure',
   async run(ctx) {
     if (!ctx.pkg || !sourceFiles(ctx).length) return { status: 'skip', summary: 'No source files' };
+    if (!installed(ctx))
+      return {
+        status: 'skip',
+        summary: 'Install dependencies to check this: without them configs and plugins can’t be read and everything looks unused',
+      };
     const report = await knip(ctx);
     if (!report) return { status: 'skip', summary: 'Could not analyze unused code' };
 
