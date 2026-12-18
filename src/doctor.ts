@@ -3,8 +3,11 @@ import { performance } from 'node:perf_hooks';
 import * as auditChecks from './checks/audit.js';
 import * as code from './checks/code.js';
 import * as deps from './checks/dependencies.js';
+import * as hygiene from './checks/hygiene.js';
 import * as measure from './checks/measure.js';
+import * as next from './checks/next.js';
 import * as perf from './checks/performance.js';
+import * as prisma from './checks/prisma.js';
 import * as quality from './checks/quality.js';
 import * as security from './checks/security.js';
 import * as structure from './checks/structure.js';
@@ -31,7 +34,10 @@ export const CHECKS: Check[] = [
   layout.naming,
   layout.drift,
   code.unlinkedPages,
+  hygiene.leftovers,
+  hygiene.asyncErrors,
   security.envValidation,
+  hygiene.envExample,
   security.lockfile,
   auditChecks.vulnerabilities,
   quality.tests,
@@ -43,6 +49,8 @@ export const CHECKS: Check[] = [
   code.renderLoopsCheck,
   code.requestsInLoops,
   code.pagination,
+  prisma.prismaIndexes,
+  next.nextPractices,
   measure.buildTime,
   measure.testTime,
   measure.devServer,

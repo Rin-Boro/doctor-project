@@ -57,6 +57,11 @@ Each recommendation shows how many points it brings back, and they're sorted so 
 - React render loops: `setState` called while rendering, an effect without dependencies that sets state, an effect that sets the very value it depends on, a component that renders itself with nothing to stop it
 - requests in loops: `await fetch`, `prisma.x.findUnique` and the like once per item of a collection (the N+1 problem); retry loops are left alone
 - list queries without a limit: Prisma `findMany` without `take`, Mongoose `find()` without `.limit()`, Sequelize `findAll`, TypeORM `find`, Drizzle `select().from()`, Supabase `select()`. Queries scoped to one owner (`where: { userId }`) are fine
+- Prisma fields filtered or sorted by with no `@@index` that starts with them
+- promises nobody handles: Prisma queries without `await` (they never run), `.then()` without `.catch()`, async express 4 routes with `await` outside `try`
+- leftovers: `debugger`, `console.log` in browser code, `http://localhost` used as an address instead of read from env
+- `.env.example` out of step with the code: variables the code reads that aren't listed, and listed ones nothing reads
+- Next.js: pages and layouts that are `"use client"` as a whole, `<img>` instead of `next/image`, no metadata in the root layout, dynamic pages without `generateMetadata`
 - Next.js pages nothing links to: no `href`, `router.push`, `redirect` or link in markdown points at them
 
 **Machine**
@@ -297,7 +302,7 @@ Some findings are fine for your project: generated code, a vendored library, a d
 
 `ignore` leaves files out of every check. Under `checks`, `"off"` drops a check from the score, and `ignore` hides its issues in matching files; the check's score goes up by their share. Check ids:
 
-- project: `typescript`, `lint`, `formatter`, `deps-installed`, `deps-outdated`, `deps-unused`, `circular`, `dead-code`, `duplicates`, `structure-placement`, `structure-boundaries`, `structure-naming`, `structure-drift`, `unlinked-pages`, `env-validation`, `vulnerabilities`, `lockfile`, `tests`, `heavy-deps`, `dev-in-deps`, `bundle`, `big-files`, `assets`, `render-loops`, `queries-in-loops`, `pagination`, `build-time`, `test-time`, `dev-server`
+- project: `typescript`, `lint`, `formatter`, `deps-installed`, `deps-outdated`, `deps-unused`, `circular`, `dead-code`, `duplicates`, `structure-placement`, `structure-boundaries`, `structure-naming`, `structure-drift`, `unlinked-pages`, `leftovers`, `async-errors`, `env-validation`, `env-example`, `vulnerabilities`, `lockfile`, `tests`, `heavy-deps`, `dev-in-deps`, `bundle`, `big-files`, `assets`, `render-loops`, `queries-in-loops`, `pagination`, `prisma-indexes`, `nextjs`, `build-time`, `test-time`, `dev-server`
 - repo: `git`, `gitignore`, `secrets`, `committed-env`, `large-files`, `readme`, `license`, `ci`
 - machine: `processes`, `memory`, `ports`
 

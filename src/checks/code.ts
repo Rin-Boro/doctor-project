@@ -6,7 +6,7 @@ import { plural } from '../util.js';
 
 const KINDS: Record<string, ts.ScriptKind> = { '.tsx': ts.ScriptKind.TSX, '.jsx': ts.ScriptKind.JSX, '.js': ts.ScriptKind.JSX };
 
-function parse(ctx: Context, file: string): ts.SourceFile | null {
+export function parse(ctx: Context, file: string): ts.SourceFile | null {
   const key = `ast:${file}`;
   if (ctx.cache.has(key)) return ctx.cache.get(key) as ts.SourceFile | null;
   const text = readText(ctx, file);
@@ -15,17 +15,18 @@ function parse(ctx: Context, file: string): ts.SourceFile | null {
   return sf;
 }
 
-const appFiles = (ctx: Context) => sourceFiles(ctx).filter((f) => !TEST_RE.test(f) && !/(^|\/)(scripts|seed|migrations?|e2e)\//.test(f));
+export const appFiles = (ctx: Context) =>
+  sourceFiles(ctx).filter((f) => !TEST_RE.test(f) && !/(^|\/)(scripts|seed|migrations?|e2e)\//.test(f));
 
-const lineOf = (sf: ts.SourceFile, node: ts.Node) => sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1;
-const at = (sf: ts.SourceFile, node: ts.Node) => `${sf.fileName}:${lineOf(sf, node)}`;
+export const lineOf = (sf: ts.SourceFile, node: ts.Node) => sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1;
+export const at = (sf: ts.SourceFile, node: ts.Node) => `${sf.fileName}:${lineOf(sf, node)}`;
 
-function walk(node: ts.Node, visit: (n: ts.Node) => void) {
+export function walk(node: ts.Node, visit: (n: ts.Node) => void) {
   visit(node);
   node.forEachChild((c) => walk(c, visit));
 }
 
-const calleeName = (call: ts.CallExpression) => {
+export const calleeName = (call: ts.CallExpression) => {
   const e = call.expression;
   return ts.isIdentifier(e) ? e.text : ts.isPropertyAccessExpression(e) ? e.name.text : '';
 };
