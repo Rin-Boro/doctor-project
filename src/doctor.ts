@@ -1,5 +1,6 @@
 import { basename } from 'node:path';
 import { performance } from 'node:perf_hooks';
+import * as code from './checks/code.js';
 import * as deps from './checks/dependencies.js';
 import * as measure from './checks/measure.js';
 import * as perf from './checks/performance.js';
@@ -28,6 +29,7 @@ export const CHECKS: Check[] = [
   layout.boundaries,
   layout.naming,
   layout.drift,
+  code.unlinkedPages,
   security.envValidation,
   security.lockfile,
   quality.tests,
@@ -36,6 +38,9 @@ export const CHECKS: Check[] = [
   perf.bundle,
   perf.bigFiles,
   perf.assets,
+  code.renderLoopsCheck,
+  code.requestsInLoops,
+  code.pagination,
   measure.buildTime,
   measure.testTime,
   measure.devServer,

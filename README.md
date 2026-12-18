@@ -53,12 +53,17 @@ Each recommendation shows how many points it brings back, and they're sorted so 
 - project structure: components in the wrong folder, imports going the wrong way between layers, file naming, stray folders like `utils2` (see below)
 - performance: dependencies with lighter alternatives (moment, the whole of lodash, aws-sdk v2), dev tools in `dependencies`, files over 1000 lines, oversized images, videos and fonts
 - bundle size: initial JS of an existing production build (Next.js per route, Vite and other static builds by what `index.html` loads), gzipped
+- React render loops: `setState` called while rendering, an effect without dependencies that sets state, an effect that sets the very value it depends on, a component that renders itself with nothing to stop it
+- requests in loops: `await fetch`, `prisma.x.findUnique` and the like once per item of a collection (the N+1 problem); retry loops are left alone
+- list queries without a limit: Prisma `findMany` without `take`, Mongoose `find()` without `.limit()`, Sequelize `findAll`, TypeORM `find`, Drizzle `select().from()`, Supabase `select()`. Queries scoped to one owner (`where: { userId }`) are fine
+- Next.js pages nothing links to: no `href`, `router.push`, `redirect` or link in markdown points at them
 
 **Machine**
 
 - node processes left behind: their parent is gone, the same dev server started twice, or running for over a day
-- ports held by those processes
+- which servers listen on which ports, and whether they're reachable from the network
 - how much RAM node takes in total
+- package caches (npm, pnpm, yarn, bun, Playwright, Cypress) and `node_modules` of projects you haven't opened in a month
 
 **Repository**
 
@@ -140,9 +145,19 @@ npx repodoctor machine
       71184  next dev  dashboard  6h 9m   2.8 GB  :3001
       60112  tsc -w    dashboard     3m   120 MB         via npm run typecheck
 
+  Servers  3 listening
+    :3000   next dev · blog         node 18220      reachable from the network
+    :3001   next dev · dashboard    node 71184      this computer only
+    :5432   PostgreSQL              postgres 4120   this computer only
+    also listening: Steam ×3*, VS Code ×2, 12 system ports
+
   Forgotten node_modules  2.3 GB in ~/projects, untouched for 30+ days
       old-landing     1.1 GB  41 days ago
       hackathon-2025  1.2 GB  13 months ago
+
+  Package caches  6.4 GB safe to clear, installs download again what they need
+      yarn  3.7 GB  $ yarn cache clean
+      npm   2.7 GB  $ npm cache clean --force
 
   Can free 1.2 GB of RAM and 2.3 GB of disk
     $ npx repodoctor machine --clean
@@ -152,7 +167,28 @@ npx repodoctor machine
 
 For scripts: `repodoctor machine --clean --yes --older-than 2h` stops abandoned processes older than two hours without asking. `--yes` refuses to run without `--older-than`, and never deletes folders.
 
-`node_modules` are searched in the given folder, or next to the current project if you run it inside one. Works on Windows, macOS and Linux.
+`node_modules` are searched in the given folder, or next to the current project if you run it inside one. `--all-servers` lists every listening port, including the ones of desktop programs and the OS. Works on Windows, macOS and Linux.
+
+### Live view
+
+```bash
+npx repodoctor machine --watch
+```
+
+A screen that refreshes every few seconds (`--interval 5` to change it): CPU and memory, the heaviest programs (all of them, grouped: Chrome ×16, VS Code ×19), node processes by project with their CPU, dev servers and databases with their ports, and numbered suggestions:
+
+```
+ Suggestions
+   [1] Stop vite (shop): parent process is gone, frees 27 MB
+   [2] 2 dev servers for blog: stop the older one (:3000), frees 1.2 GB
+   [3] next dev (dashboard) keeps growing: +640 MB in 6m, looks like a leak; restart it
+   [4] 2 projects untouched for 30+ days keep 2.3 GB of node_modules and build caches
+   [5] yarn cache: 3.7 GB (yarn cache clean)
+    ·  :3000 next dev · blog is reachable from your network; start it with --host 127.0.0.1 unless you test on a phone
+    ·  Chrome uses 2.2 GB in 16 processes: close what you don't need there
+```
+
+Press the number, then `y`. Only node processes can be stopped from there; for other programs it just tells you what they cost. On Windows the process list comes from one PowerShell kept open for the whole session, so watching costs about as much as the task manager.
 
 ## Fix
 
@@ -225,7 +261,7 @@ Some findings are fine for your project: generated code, a vendored library, a d
 
 `ignore` leaves files out of every check. Under `checks`, `"off"` drops a check from the score, and `ignore` hides its issues in matching files; the check's score goes up by their share. Check ids:
 
-- project: `typescript`, `lint`, `formatter`, `deps-installed`, `deps-outdated`, `deps-unused`, `circular`, `dead-code`, `duplicates`, `structure-placement`, `structure-boundaries`, `structure-naming`, `structure-drift`, `env-validation`, `lockfile`, `tests`, `heavy-deps`, `dev-in-deps`, `bundle`, `big-files`, `assets`, `build-time`, `test-time`, `dev-server`
+- project: `typescript`, `lint`, `formatter`, `deps-installed`, `deps-outdated`, `deps-unused`, `circular`, `dead-code`, `duplicates`, `structure-placement`, `structure-boundaries`, `structure-naming`, `structure-drift`, `unlinked-pages`, `env-validation`, `lockfile`, `tests`, `heavy-deps`, `dev-in-deps`, `bundle`, `big-files`, `assets`, `render-loops`, `queries-in-loops`, `pagination`, `build-time`, `test-time`, `dev-server`
 - repo: `git`, `gitignore`, `secrets`, `committed-env`, `large-files`, `readme`, `license`, `ci`
 - machine: `processes`, `memory`, `ports`
 
