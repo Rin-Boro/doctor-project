@@ -74,19 +74,24 @@ export const heavyDeps: Check = {
 const DEV_TOOLS =
   /^(typescript|eslint|eslint-.*|@eslint\/.*|prettier|vitest|jest|mocha|nodemon|ts-node|husky|lint-staged|@playwright\/test|cypress|@testing-library\/.*|@faker-js\/faker|faker|storybook|@storybook\/.*|@typescript-eslint\/.*|typescript-eslint)$/;
 
+export function misplacedDevTools(ctx: Context): string[] {
+  if (!ctx.pkg?.dependencies) return [];
+  const { packages } = imports(ctx);
+  return Object.keys(ctx.pkg.dependencies).filter((name) => {
+    if (packages.has(name)) return false;
+    // published libraries may need @types at install time for their own types
+    if (name.startsWith('@types/')) return ctx.pkg?.private === true;
+    return DEV_TOOLS.test(name);
+  });
+}
+
 export const devInDeps: Check = {
   id: 'dev-in-deps',
   level: 'project',
   category: 'performance',
   async run(ctx) {
     if (!ctx.pkg?.dependencies) return { status: 'skip', summary: 'No dependencies' };
-    const { packages } = imports(ctx);
-    const misplaced = Object.keys(ctx.pkg.dependencies).filter((name) => {
-      if (packages.has(name)) return false;
-      // published libraries may need @types at install time for their own types
-      if (name.startsWith('@types/')) return ctx.pkg?.private === true;
-      return DEV_TOOLS.test(name);
-    });
+    const misplaced = misplacedDevTools(ctx);
     if (!misplaced.length) return { status: 'ok', summary: 'Dev tools kept in devDependencies' };
     return {
       status: 'warn',

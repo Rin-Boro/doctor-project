@@ -1,7 +1,7 @@
 import { basename, dirname, extname } from 'node:path';
 import picomatch from 'picomatch';
 import type { NamingCase } from '../config.js';
-import { TEST_RE } from '../context.js';
+import { TEST_RE, type Context } from '../context.js';
 import { importGraph } from '../engines.js';
 import type { Check, Issue, Result } from '../types.js';
 import { list, plural } from '../util.js';
@@ -18,53 +18,67 @@ function moveTarget(s: Structure, layer: string, name: string): string {
   return `${s.baseOf(layer)}/${name}`;
 }
 
+export interface Misplaced extends Issue {
+  file: string;
+  target: string;
+  // what moves: the file itself, or a component exported from a page
+  moving: string;
+}
+
+export function misplaced(ctx: Context): Misplaced[] | 'no-config' | 'no-rules' {
+  const s = structure(ctx);
+  if (!s) return 'no-config';
+  const rules = s.rules.filter((r) => 'kind' in r);
+  if (!rules.length) return 'no-rules';
+  const componentRule = rules.find((r) => r.kind === 'component');
+
+  const issues: Misplaced[] = [];
+  for (const file of structureFiles(ctx)) {
+    if (isEntry(file)) continue;
+    const kind = kindOf(ctx, s, file);
+    if (!kind) continue;
+    const ext = extname(file);
+
+    if (kind === 'page') {
+      if (!componentRule) continue;
+      const info = fileInfo(ctx, file);
+      const extra = info.components.filter((c) => c !== info.defaultExport);
+      if (extra.length) {
+        issues.push({
+          file,
+          message: `exports ${list(extra)} besides the page`,
+          target: moveTarget(s, componentRule.in[0], `${extra[0]}${ext}`),
+          moving: `${extra[0]} (from ${file})`,
+        });
+      }
+      continue;
+    }
+
+    const rule = rules.find((r) => r.kind === kind);
+    if (!rule) continue;
+    const layer = s.layerOf(file);
+    // with a guessed preset, files outside every known folder are none of our business
+    if (!layer && !s.explicit) continue;
+    if (layer && rule.in.includes(layer)) continue;
+    issues.push({
+      file,
+      message: `${kind} in ${layer ? `${layer}/` : 'an unknown folder'}, belongs in ${rule.in.join(' or ')}`,
+      target: moveTarget(s, rule.in[0], basename(file)),
+      moving: file,
+    });
+  }
+
+  return issues;
+}
+
 export const placement: Check = {
   id: 'structure-placement',
   level: 'project',
   category: 'structure',
   async run(ctx) {
-    const s = structure(ctx);
-    if (!s) return NO_RULES;
-    const rules = s.rules.filter((r) => 'kind' in r);
-    if (!rules.length) return { status: 'skip', summary: 'No placement rules' };
-    const componentRule = rules.find((r) => r.kind === 'component');
-
-    const issues: (Issue & { target: string; moving: string })[] = [];
-    for (const file of structureFiles(ctx)) {
-      if (isEntry(file)) continue;
-      const kind = kindOf(ctx, s, file);
-      if (!kind) continue;
-      const ext = extname(file);
-
-      if (kind === 'page') {
-        if (!componentRule) continue;
-        const info = fileInfo(ctx, file);
-        const extra = info.components.filter((c) => c !== info.defaultExport);
-        if (extra.length) {
-          issues.push({
-            file,
-            message: `exports ${list(extra)} besides the page`,
-            target: moveTarget(s, componentRule.in[0], `${extra[0]}${ext}`),
-            moving: `${extra[0]} (from ${file})`,
-          });
-        }
-        continue;
-      }
-
-      const rule = rules.find((r) => r.kind === kind);
-      if (!rule) continue;
-      const layer = s.layerOf(file);
-      // with a guessed preset, files outside every known folder are none of our business
-      if (!layer && !s.explicit) continue;
-      if (layer && rule.in.includes(layer)) continue;
-      issues.push({
-        file,
-        message: `${kind} in ${layer ? `${layer}/` : 'an unknown folder'}, belongs in ${rule.in.join(' or ')}`,
-        target: moveTarget(s, rule.in[0], basename(file)),
-        moving: file,
-      });
-    }
-
+    const issues = misplaced(ctx);
+    if (issues === 'no-config') return NO_RULES;
+    if (issues === 'no-rules') return { status: 'skip', summary: 'No placement rules' };
     if (!issues.length) return { status: 'ok', summary: 'Components and hooks are where they belong' };
     const first = issues[0];
     return {

@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { allDeps, readText, sourceFiles, TEST_RE } from '../context.js';
+import { allDeps, readText, sourceFiles, TEST_RE, type Context } from '../context.js';
 import type { Check, Issue, Status } from '../types.js';
 import { list, plural } from '../util.js';
 
@@ -45,27 +45,34 @@ const BUILTIN_ENV = new Set([
   'GITHUB_ACTIONS',
 ]);
 
+export const ENV_EXAMPLES = ['.env.example', '.env.sample', '.env.template', '.env.dist'];
+
+// env vars the app reads, and whether the code validates them itself
+export function envUsage(ctx: Context): { vars: string[]; validatedInCode: boolean } {
+  const vars = new Set<string>();
+  let validatedInCode = false;
+  for (const file of sourceFiles(ctx)) {
+    if (TEST_RE.test(file)) continue;
+    const text = readText(ctx, file);
+    for (const m of text.matchAll(ENV_RE)) {
+      const name = m[1] ?? m[2];
+      if (!BUILTIN_ENV.has(name)) vars.add(name);
+    }
+    if (/\.(safe)?[pP]arse\(\s*(process\.env|import\.meta\.env)\s*\)/.test(text)) validatedInCode = true;
+  }
+  return { vars: [...vars].sort(), validatedInCode };
+}
+
 export const envValidation: Check = {
   id: 'env-validation',
   level: 'project',
   category: 'security',
   async run(ctx) {
-    const vars = new Set<string>();
-    let validatedInCode = false;
-    for (const file of sourceFiles(ctx)) {
-      if (TEST_RE.test(file)) continue;
-      const text = readText(ctx, file);
-      for (const m of text.matchAll(ENV_RE)) {
-        const name = m[1] ?? m[2];
-        if (!BUILTIN_ENV.has(name)) vars.add(name);
-      }
-      if (/\.(safe)?[pP]arse\(\s*(process\.env|import\.meta\.env)\s*\)/.test(text)) validatedInCode = true;
-    }
-    if (!vars.size) return { status: 'skip', summary: 'No environment variables used' };
+    const { vars: names, validatedInCode } = envUsage(ctx);
+    if (!names.length) return { status: 'skip', summary: 'No environment variables used' };
 
     const lib = ENV_LIBS.find((d) => d in allDeps(ctx.pkg));
-    const example = ['.env.example', '.env.sample', '.env.template', '.env.dist'].find((f) => existsSync(join(ctx.root, f)));
-    const names = [...vars].sort();
+    const example = ENV_EXAMPLES.find((f) => existsSync(join(ctx.root, f)));
 
     if (!lib && !validatedInCode) {
       // a missing var crashes an app at runtime; a CLI or library usually treats env as optional settings
@@ -160,7 +167,7 @@ export const secrets: Check = {
   },
 };
 
-const NODE_PIN = ['.nvmrc', '.node-version', '.tool-versions'];
+export const NODE_PIN = ['.nvmrc', '.node-version', '.tool-versions'];
 
 export const lockfile: Check = {
   id: 'lockfile',

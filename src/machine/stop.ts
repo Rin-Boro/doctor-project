@@ -37,32 +37,39 @@ export async function stopApps(apps: NodeApp[]): Promise<StopResult[]> {
   // the list on screen may be minutes old by now; make sure each pid is still the same process
   const fresh = await snapshot();
   const results: StopResult[] = [];
+  const live: NodeApp[] = [];
+  const pids = new Set<number>();
   for (const app of apps) {
-    if (app.protected) {
-      results.push({ app, ok: false, error: 'protected' });
-      continue;
-    }
     const root = fresh.procs.get(app.pid);
-    if (!root) {
-      results.push({ app, ok: true });
-      continue;
-    }
-    if (Math.abs(root.started - app.started) > 2000 || (root.cmd ?? root.name) !== app.cmd) {
+    if (app.protected) results.push({ app, ok: false, error: 'protected' });
+    else if (!root) results.push({ app, ok: true });
+    else if (Math.abs(root.started - app.started) > 2000 || (root.cmd ?? root.name) !== app.cmd) {
       results.push({ app, ok: false, error: 'pid now belongs to another process' });
-      continue;
-    }
-    const pids = treeOf(fresh, root).map((p) => p.pid);
-
-    if (process.platform === 'win32') {
-      await run('taskkill', ['/PID', String(app.pid), '/T', '/F'], { cwd: process.cwd(), timeout: 15_000 });
-      for (const pid of pids) signal(pid, 'SIGKILL');
     } else {
-      for (const pid of pids) signal(pid, 'SIGTERM');
-      const stubborn = await waitGone(pids, 3000);
-      for (const pid of stubborn) signal(pid, 'SIGKILL');
+      live.push(app);
+      for (const p of treeOf(fresh, root)) pids.add(p.pid);
     }
-    const left = await waitGone([app.pid], 3000);
-    results.push(left.length ? { app, ok: false, error: 'still running (no permission?)' } : { app, ok: true });
   }
+  if (!live.length) return results;
+
+  // all at once: a crashed dev server can leave a thousand workers, one taskkill each takes minutes
+  if (process.platform === 'win32') {
+    for (let i = 0; i < live.length; i += 50) {
+      const args = live.slice(i, i + 50).flatMap((a) => ['/PID', String(a.pid)]);
+      await run('taskkill', [...args, '/T', '/F'], { cwd: process.cwd(), timeout: 60_000 });
+    }
+    for (const pid of pids) signal(pid, 'SIGKILL');
+  } else {
+    for (const pid of pids) signal(pid, 'SIGTERM');
+    const stubborn = await waitGone([...pids], 3000);
+    for (const pid of stubborn) signal(pid, 'SIGKILL');
+  }
+  const left = new Set(
+    await waitGone(
+      live.map((a) => a.pid),
+      3000,
+    ),
+  );
+  for (const app of live) results.push(left.has(app.pid) ? { app, ok: false, error: 'still running (no permission?)' } : { app, ok: true });
   return results;
 }

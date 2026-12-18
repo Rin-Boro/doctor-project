@@ -8,6 +8,7 @@ import { createContext } from './context.js';
 import { diff } from './diff.js';
 import { diagnose } from './doctor.js';
 import { readHistory, saveHistory, trendOf } from './history.js';
+import { fixCommand } from './fix/command.js';
 import { machineCommand } from './machine/command.js';
 import { badge, renderDiffMarkdown, renderMarkdown } from './reporters/markdown.js';
 import { renderDiff, renderTerminal } from './reporters/terminal.js';
@@ -108,6 +109,14 @@ cli
     if (opts.failOnDrop !== undefined && -result.delta > Number(opts.failOnDrop)) process.exitCode = 1;
     if (opts.minScore !== undefined && result.after.score < Number(opts.minScore)) process.exitCode = 1;
   });
+
+cli
+  .command('fix [dir]', 'Apply the fixes that need no judgement: .gitignore, .nvmrc, .env.example, unused dependencies, file moves')
+  .option('--yes', 'Apply the safe fixes without asking')
+  .option('--dry-run', 'Only show what would change')
+  .option('--allow-dirty', 'Run even with uncommitted changes')
+  .option('--json', 'Print the planned fixes as JSON')
+  .action((dir: string | undefined, opts) => fixCommand({ dir, ...opts }));
 
 cli
   .command('machine [dir]', 'Find abandoned node processes and forgotten node_modules (in dir, or next to this project)')

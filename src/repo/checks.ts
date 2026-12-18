@@ -24,6 +24,19 @@ export const gitRepo: Check = {
   },
 };
 
+// what .gitignore should have but doesn't; null when there's no .gitignore at all
+export function ignoreGaps(ctx: Context): string[] | null {
+  const file = join(ctx.root, '.gitignore');
+  if (!existsSync(file)) return null;
+  const lines = readFileSync(file, 'utf8')
+    .split(/\r?\n/)
+    .map((l) => l.trim().replace(/^\//, '').replace(/\/$/, ''));
+  const must = ctx.pkg ? ['node_modules', '.env'] : ['.env'];
+  return must.filter(
+    (p) => !lines.some((l) => l === p || l === `${p}*` || l === `${p}/` || (p === '.env' && /^\.env(\*|\.\*|\.local)?$/.test(l))),
+  );
+}
+
 export const gitignore: Check = {
   id: 'gitignore',
   level: 'repo',
@@ -31,8 +44,8 @@ export const gitignore: Check = {
   async run(ctx) {
     const skip = notGit(ctx);
     if (skip) return skip;
-    const file = join(ctx.root, '.gitignore');
-    if (!existsSync(file)) {
+    const missing = ignoreGaps(ctx);
+    if (!missing) {
       return {
         status: 'error',
         summary: 'No .gitignore',
@@ -41,14 +54,7 @@ export const gitignore: Check = {
         minutes: 2,
       };
     }
-    const lines = readFileSync(file, 'utf8')
-      .split(/\r?\n/)
-      .map((l) => l.trim().replace(/^\//, '').replace(/\/$/, ''));
-    const must = ctx.pkg ? ['node_modules', '.env'] : ['.env'];
-    const missing = must.filter(
-      (p) => !lines.some((l) => l === p || l === `${p}*` || l === `${p}/` || (p === '.env' && /^\.env(\*|\.\*|\.local)?$/.test(l))),
-    );
-    if (!missing.length) return { status: 'ok', summary: `.gitignore covers ${must.join(' and ')}` };
+    if (!missing.length) return { status: 'ok', summary: `.gitignore covers ${ctx.pkg ? 'node_modules and .env' : '.env'}` };
     return {
       status: 'warn',
       summary: `.gitignore misses ${list(missing)}`,

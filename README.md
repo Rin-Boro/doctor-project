@@ -152,11 +152,40 @@ For scripts: `repodoctor machine --clean --yes --older-than 2h` stops abandoned 
 
 `node_modules` are searched in the given folder, or next to the current project if you run it inside one. Works on Windows, macOS and Linux.
 
+## Fix
+
+Some findings need no judgement. `repodoctor fix` takes care of those:
+
+```
+  🩺 RepoDoctor  fix (health 51/100)
+
+  ● Add .env to .gitignore
+  ● Stop tracking .env
+      git rm --cached .env   (the file stays on disk)
+      The secrets are still in git history: rotate them.
+  ● Pin Node 24 in .nvmrc
+  ● Create .env.example with 1 variable
+  ● Remove 1 unused dependency
+      $ npm uninstall left-pad
+  ○ Delete 2 unused files
+  ○ Move src/pages/Card.tsx to src/components/Card.tsx
+      imports updated in 4 files: src/app.tsx, src/pages/Home.tsx, ...
+
+  5 fixes applied. Health 51 → 67  ↑ 16
+```
+
+You pick what to apply; `●` are picked by default, `○` (deleting files, moving them around) only when you say so. `--yes` applies the `●` ones without asking, `--dry-run` only shows the list, `--dry-run --json` gives it to an agent.
+
+Moving a file rewrites every import of it: relative paths, tsconfig aliases like `@/`, `.js` specifiers for `.ts` files, `vi.mock` and dynamic imports, and the moved file's own imports. It's a `git mv`, so history follows the file.
+
+`fix` refuses to run with uncommitted changes, so everything it did is right there in `git diff`.
+
 ## Options
 
 ```
 repodoctor [dir]
 repodoctor diff [base]    compare with a branch or commit (main by default)
+repodoctor fix [dir]      apply the fixes that need no judgement (--yes, --dry-run)
 repodoctor init [dir]     infer structure rules (--print to preview, --force to overwrite)
 repodoctor machine [dir]  abandoned node processes and forgotten node_modules (--clean, --json)
 
@@ -252,7 +281,6 @@ The project score is split into categories: dependencies 20, structure 20, types
 
 ## Roadmap
 
-- `repodoctor fix` for the safe fixes
 - MCP server
 
 ## License

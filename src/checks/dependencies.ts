@@ -6,7 +6,7 @@ import { run } from '../exec.js';
 import type { Check } from '../types.js';
 import { list, plural } from '../util.js';
 
-function removeCmd(ctx: Context, names: string[], manifest = 'package.json'): string {
+export function removeCmd(ctx: Context, names: string[], manifest = 'package.json'): string {
   const dir = dirname(manifest);
   if (dir === '.') {
     const verb = { npm: 'npm uninstall', pnpm: 'pnpm remove', yarn: 'yarn remove', bun: 'bun remove' }[ctx.pm];
