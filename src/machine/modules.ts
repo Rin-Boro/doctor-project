@@ -25,7 +25,7 @@ const NEVER = new Set([
   'ProgramData',
 ]);
 
-async function dirs(dir: string): Promise<string[]> {
+export async function dirs(dir: string): Promise<string[]> {
   try {
     const entries = await readdir(dir, { withFileTypes: true });
     return entries.filter((e) => e.isDirectory() && !e.isSymbolicLink()).map((e) => e.name);
@@ -45,7 +45,7 @@ async function findProjects(dir: string, depth: number, out: string[]) {
 }
 
 // the newest change in the project root or in git; deep edits usually come with a commit
-async function lastActive(dir: string): Promise<number> {
+export async function lastActive(dir: string): Promise<number> {
   let newest = 0;
   const names = (await readdir(dir).catch(() => [] as string[])).filter((n) => !REGENERABLE.has(n));
   const extra = ['.git/index', '.git/HEAD', '.git/logs/HEAD'];

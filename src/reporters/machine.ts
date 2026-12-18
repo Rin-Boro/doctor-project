@@ -1,6 +1,7 @@
 import { basename } from 'node:path';
 import pc from 'picocolors';
 import type { PackageCache } from '../machine/caches.js';
+import type { Junk } from '../machine/junk.js';
 import type { StaleProject } from '../machine/modules.js';
 import type { Server } from '../machine/servers.js';
 import { ago, bunch, type NodeApp } from '../machine/scan.js';
@@ -27,6 +28,7 @@ export interface MachineExtras {
   servers?: Server[];
   allServers?: boolean;
   caches?: PackageCache[] | null;
+  junk?: Junk[] | null;
 }
 
 export function renderMachine(
@@ -118,6 +120,15 @@ export function renderMachine(
       out.push(`      ${pad(c.tool, width)}  ${bytes(c.bytes).padStart(8)}  ${how}`);
     }
     out.push(pc.dim('      machine --clean or --watch clears them'));
+    out.push('');
+  }
+
+  for (const j of extras.junk ?? []) {
+    out.push(`  ${pc.bold(j.title)}  ${j.bytes ? bytes(j.bytes) : ''}`);
+    for (const line of j.lines) out.push(`      ${line}`);
+    if (j.command) out.push(`      ${pc.cyan(`$ ${j.command}`)}`);
+    if (j.note) out.push(pc.dim(`      ${j.note}`));
+    if (j.dirs?.length) out.push(pc.dim('      machine --clean deletes them'));
     out.push('');
   }
 

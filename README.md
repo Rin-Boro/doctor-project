@@ -65,6 +65,10 @@ Each recommendation shows how many points it brings back, and they're sorted so 
 - which servers listen on which ports, and whether they're reachable from the network
 - how much RAM node takes in total
 - package caches (npm, pnpm, yarn, bun, Playwright, Cypress) and `node_modules` of projects you haven't opened in a month
+- Docker: images, stopped containers and build cache nobody uses, and how big the disk image has grown
+- old Node versions in fnm, nvm, nvm-windows and Volta (older patches of a major you have a newer one of)
+- git worktrees nobody touched for two weeks
+- `.next/cache` and `node_modules/.cache` over 500 MB in projects you're working on
 
 **Repository**
 
@@ -161,6 +165,15 @@ npx repodoctor machine
       npm     2.7 GB  ~/AppData/Local/npm-cache/_cacache, ~/AppData/Local/npm-cache/_npx
       machine --clean or --watch clears them
 
+  Docker  14.2 GB
+      images: 18.4 GB, 11.0 GB unused
+      build cache: 3.2 GB, 3.2 GB unused
+      $ docker system prune && docker builder prune
+
+  Git worktrees of shop  412 MB
+      shop-redesign  412 MB, redesign, untouched 52 days
+      $ git -C "~/projects/shop" worktree remove "~/projects/shop-redesign"
+
   Can free 1.2 GB of RAM and 2.3 GB of disk
     $ npx repodoctor machine --clean
 ```
@@ -168,6 +181,8 @@ npx repodoctor machine
 `--clean` lets you pick what to stop and which `node_modules` (plus `.next`, `.turbo` and other build caches) to delete; the abandoned ones are preselected. It only ever touches node, bun and deno processes, never your agent, and checks that a pid still belongs to the same process right before stopping it. A process is stopped together with everything it started.
 
 For scripts: `repodoctor machine --clean --yes --older-than 2h` stops abandoned processes older than two hours without asking. `--yes` refuses to run without `--older-than`, and never deletes folders.
+
+Old Node versions and build caches can be deleted from `--clean` too (not preselected). Docker and worktrees only get a command to run: Docker volumes may hold database data and are never part of it, and a worktree with uncommitted changes or without a branch is left out. On Windows the Docker disk image doesn't shrink after a prune, the report says how to compact it.
 
 `node_modules` are searched in the given folder, or next to the current project if you run it inside one. `--all-servers` lists every listening port, including the ones of desktop programs and the OS. Works on Windows, macOS and Linux.
 

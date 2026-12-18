@@ -3,8 +3,9 @@ import { basename, dirname, join, resolve } from 'node:path';
 import * as p from '@clack/prompts';
 import pc from 'picocolors';
 import { renderMachine, since } from '../reporters/machine.js';
-import { bytes, plural } from '../util.js';
+import { bytes, list, plural } from '../util.js';
 import { cleanCache, packageCaches, type PackageCache } from './caches.js';
+import { cleanJunk, machineJunk, type Junk } from './junk.js';
 import { removeRegenerable, staleProjects } from './modules.js';
 import { ago, bunch, scanMachine, type NodeApp } from './scan.js';
 import { servers } from './servers.js';
@@ -62,6 +63,9 @@ export async function machineCommand(opts: MachineOptions) {
     opts.caches === false ? null : packageCaches(),
   ]);
   const { apps, snapshot } = scan;
+  const running = [...snapshot.procs.values()].map((x) => x.cmd ?? '').filter(Boolean);
+  const junk =
+    opts.caches === false ? null : await machineJunk({ root, running, stale: stale?.map((x) => x.dir) }).catch(() => [] as Junk[]);
   const listening = servers(snapshot, apps);
   const now = snapshot.taken;
   // with --older-than, younger processes don't count as abandoned
@@ -69,10 +73,12 @@ export async function machineCommand(opts: MachineOptions) {
 
   if (opts.json && !opts.clean) {
     const plain = listening.map(({ node, ...s }) => ({ ...s, app: node?.pid }));
-    process.stdout.write(`${JSON.stringify({ processes: apps, servers: plain, modules: stale && { root, stale }, caches }, null, 2)}\n`);
+    process.stdout.write(
+      `${JSON.stringify({ processes: apps, servers: plain, modules: stale && { root, stale }, caches, junk }, null, 2)}\n`,
+    );
     return;
   }
-  console.log(renderMachine(apps, now, stale && { root, stale }, { servers: listening, caches, allServers: opts.allServers }));
+  console.log(renderMachine(apps, now, stale && { root, stale }, { servers: listening, caches, junk, allServers: opts.allServers }));
   if (!opts.clean) return;
 
   if (opts.yes) {
@@ -126,11 +132,29 @@ export async function machineCommand(opts: MachineOptions) {
     chosenCaches = caches.filter((_, i) => picked.includes(i));
   }
 
-  if (!chosenApps.length && !chosenDirs.length && !chosenCaches.length) return p.outro('Nothing selected.');
+  const deletable = junk?.filter((j) => j.dirs?.length) ?? [];
+  let chosenJunk: Junk[] = [];
+  if (deletable.length) {
+    const picked = await p.multiselect({
+      message: 'Delete these too?',
+      options: deletable.map((j, i) => ({ value: i, label: `${j.title}  ${bytes(j.bytes)}`, hint: j.note })),
+      initialValues: [],
+      required: false,
+    });
+    if (p.isCancel(picked)) return p.cancel('Nothing changed.');
+    chosenJunk = deletable.filter((_, i) => picked.includes(i));
+  }
+
+  if (!chosenApps.length && !chosenDirs.length && !chosenCaches.length && !chosenJunk.length) return p.outro('Nothing selected.');
   const what = [
     chosenApps.length && `stop ${plural(chosenApps.length, 'process group')}`,
     chosenDirs.length && `delete ${bytes(chosenDirs.reduce((s, d) => s + d.bytes, 0))} in ${plural(chosenDirs.length, 'project')}`,
     chosenCaches.length && `clear ${bytes(chosenCaches.reduce((s, c) => s + c.bytes, 0))} of caches`,
+    chosenJunk.length &&
+      `delete ${list(
+        chosenJunk.map((j) => j.title.toLowerCase()),
+        5,
+      )}`,
   ].filter(Boolean);
   const ok = await p.confirm({ message: `${what.join(' and ')}?` });
   if (p.isCancel(ok) || !ok) return p.cancel('Nothing changed.');
@@ -152,7 +176,6 @@ export async function machineCommand(opts: MachineOptions) {
     spin.stop(`Freed ${bytes(freed)} of disk`);
   }
   if (chosenCaches.length) {
-    const running = [...snapshot.procs.values()].map((x) => x.cmd ?? '').filter(Boolean);
     const spin = p.spinner();
     spin.start('Clearing caches');
     let freed = 0;
@@ -167,6 +190,16 @@ export async function machineCommand(opts: MachineOptions) {
       }
     }
     spin.stop(`Cleared about ${bytes(freed)} of caches`);
+  }
+  for (const j of chosenJunk) {
+    try {
+      const skipped = await cleanJunk(j, running);
+      p.log.success(
+        skipped.length ? `${j.title}: left ${skipped.join(', ')}, something runs from there` : `${j.title}: freed ${bytes(j.bytes)}`,
+      );
+    } catch (err) {
+      p.log.warn(`${j.title}: ${(err as Error).message.split('\n')[0]}`);
+    }
   }
 }
 

@@ -3,6 +3,7 @@ import { basename } from 'node:path';
 import pc from 'picocolors';
 import { bytes, plural } from '../util.js';
 import { cleanCache, packageCaches, type PackageCache } from './caches.js';
+import { cleanJunk, machineJunk, type Junk } from './junk.js';
 import { freeMemory } from './load.js';
 import { removeRegenerable, staleProjects, type StaleProject } from './modules.js';
 import { poll } from './poll.js';
@@ -72,6 +73,7 @@ export async function watchMachine(opts: { intervalMs: number; modulesRoot: stri
   const history = new Map<number, { t: number; rss: number }[]>();
   let caches: PackageCache[] | undefined;
   let stale: StaleProject[] | undefined;
+  let junk: Junk[] = [];
   let suggestions: Suggestion[] = [];
   let pending: Suggestion | undefined;
   let busy = false;
@@ -82,8 +84,13 @@ export async function watchMachine(opts: { intervalMs: number; modulesRoot: stri
   // disk changes slowly and measuring it reads a lot of files, so every 10 minutes is plenty
   const measureDisk = () => {
     void packageCaches().then((c) => ((caches = c), draw()));
-    void staleProjects(opts.modulesRoot).then((s) => ((stale = s), draw()));
+    void staleProjects(opts.modulesRoot)
+      .then((s) => ((stale = s), draw()))
+      .then(() => machineJunk({ root: opts.modulesRoot, running: cmds(), stale: stale?.map((x) => x.dir) }))
+      .then((j) => ((junk = j), draw()))
+      .catch(() => {});
   };
+  const cmds = () => [...(snap?.procs.values() ?? [])].map((p) => p.cmd ?? '').filter(Boolean);
   measureDisk();
   const diskTimer = setInterval(measureDisk, 10 * 60_000);
   diskTimer.unref();
@@ -220,6 +227,27 @@ export async function watchMachine(opts: { intervalMs: number; modulesRoot: stri
             }
           },
         },
+      });
+    }
+    for (const j of junk) {
+      out.push({
+        text: `${j.title}: ${j.bytes ? bytes(j.bytes) : j.lines[0]}${j.dirs ? '' : j.command ? `, run ${j.command}` : ''}`,
+        action: j.dirs?.length
+          ? {
+              confirm: `Delete ${j.title.toLowerCase()} (${bytes(j.bytes)})?`,
+              run: async () => {
+                try {
+                  const skipped = await cleanJunk(j, cmds());
+                  junk = junk.filter((x) => x !== j);
+                  return skipped.length
+                    ? `${j.title}: left ${skipped.length}, something runs from there`
+                    : `${j.title}: freed ${bytes(j.bytes)}`;
+                } catch (err) {
+                  return `${j.title}: ${(err as Error).message.split('\n')[0]}`;
+                }
+              },
+            }
+          : undefined,
       });
     }
     for (const a of top.filter((x) => x.name !== 'node' && x.rss >= HEAVY_APP)) {
