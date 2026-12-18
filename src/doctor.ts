@@ -1,5 +1,6 @@
 import { basename } from 'node:path';
 import { performance } from 'node:perf_hooks';
+import * as apis from './checks/apis.js';
 import * as auditChecks from './checks/audit.js';
 import * as code from './checks/code.js';
 import * as deprecated from './checks/deprecated.js';
@@ -28,6 +29,8 @@ export const CHECKS: Check[] = [
   deps.installed,
   deps.outdated,
   deprecated.deprecatedDeps,
+  apis.deprecatedApis,
+  apis.legacyApis,
   deps.unused,
   structure.circular,
   structure.deadCode,
