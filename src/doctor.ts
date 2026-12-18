@@ -2,6 +2,7 @@ import { basename } from 'node:path';
 import { performance } from 'node:perf_hooks';
 import * as auditChecks from './checks/audit.js';
 import * as code from './checks/code.js';
+import * as deprecated from './checks/deprecated.js';
 import * as deps from './checks/dependencies.js';
 import * as hygiene from './checks/hygiene.js';
 import * as measure from './checks/measure.js';
@@ -26,6 +27,7 @@ export const CHECKS: Check[] = [
   quality.formatter,
   deps.installed,
   deps.outdated,
+  deprecated.deprecatedDeps,
   deps.unused,
   structure.circular,
   structure.deadCode,
