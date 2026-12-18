@@ -113,7 +113,11 @@ export function renderMachine(
     const size = extras.caches.reduce((s, c) => s + c.bytes, 0);
     out.push(`  ${pc.bold('Package caches')}  ${bytes(size)} ${pc.dim('safe to clear, installs download again what they need')}`);
     const width = Math.max(...extras.caches.map((c) => c.tool.length));
-    for (const c of extras.caches) out.push(`      ${pad(c.tool, width)}  ${bytes(c.bytes).padStart(8)}  ${pc.cyan(`$ ${c.command}`)}`);
+    for (const c of extras.caches) {
+      const how = c.command ? pc.cyan(`$ ${c.command}`) : pc.dim(c.dirs.join(', '));
+      out.push(`      ${pad(c.tool, width)}  ${bytes(c.bytes).padStart(8)}  ${how}`);
+    }
+    out.push(pc.dim('      machine --clean or --watch clears them'));
     out.push('');
   }
 

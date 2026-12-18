@@ -67,23 +67,34 @@ async function regenerable(dir: string, depth: number, out: string[]) {
   }
 }
 
-export async function sizeOf(dir: string): Promise<number> {
+// a few dozen folders at a time: fanning out over a whole node_modules at once costs hundreds of MB
+export async function sizeOf(dir: string, workers = 32): Promise<number> {
+  const step = Math.max(1, Math.floor(workers) || 1);
   let bytes = 0;
-  const walk = async (d: string): Promise<void> => {
-    const entries = await readdir(d, { withFileTypes: true }).catch(() => []);
-    await Promise.all(
-      entries.map(async (e) => {
-        const p = join(d, e.name);
-        if (e.isDirectory()) return walk(p);
-        if (!e.isFile()) return;
-        try {
-          const s = await lstat(p);
-          bytes += s.size;
-        } catch {}
-      }),
-    );
-  };
-  await walk(dir);
+  let level = [dir];
+  while (level.length) {
+    const next: string[] = [];
+    for (let i = 0; i < level.length; i += step) {
+      await Promise.all(
+        level.slice(i, i + step).map(async (d) => {
+          const entries = await readdir(d, { withFileTypes: true }).catch(() => []);
+          for (const e of entries) {
+            const p = join(d, e.name);
+            if (e.isDirectory()) next.push(p);
+            else if (e.isFile()) {
+              // read the size first: `bytes += await ...` would add to a stale total
+              const size = await lstat(p).then(
+                (st) => st.size,
+                () => 0,
+              );
+              bytes += size;
+            }
+          }
+        }),
+      );
+    }
+    level = next;
+  }
   return bytes;
 }
 
@@ -97,7 +108,7 @@ export async function staleProjects(root: string, days = STALE_DAYS): Promise<St
       if (active > cutoff) return null;
       const list: string[] = [];
       await regenerable(dir, 3, list);
-      const sizes = await Promise.all(list.map(sizeOf));
+      const sizes = await Promise.all(list.map((d) => sizeOf(d)));
       return { dir, name: basename(dir), lastActive: active, dirs: list, bytes: sizes.reduce((a, b) => a + b, 0) };
     }),
   );

@@ -4,7 +4,7 @@ import * as p from '@clack/prompts';
 import pc from 'picocolors';
 import { renderMachine, since } from '../reporters/machine.js';
 import { bytes, plural } from '../util.js';
-import { packageCaches } from './caches.js';
+import { cleanCache, packageCaches, type PackageCache } from './caches.js';
 import { removeRegenerable, staleProjects } from './modules.js';
 import { ago, bunch, scanMachine, type NodeApp } from './scan.js';
 import { servers } from './servers.js';
@@ -114,10 +114,23 @@ export async function machineCommand(opts: MachineOptions) {
     chosenDirs = chosenDirs.filter((s) => picked.includes(s.dir));
   }
 
-  if (!chosenApps.length && !chosenDirs.length) return p.outro('Nothing selected.');
+  let chosenCaches: PackageCache[] = [];
+  if (caches?.length) {
+    const picked = await p.multiselect({
+      message: 'Clear these package caches? Installs get slower until they fill up again',
+      options: caches.map((c, i) => ({ value: i, label: `${c.tool}  ${bytes(c.bytes)}`, hint: c.command })),
+      initialValues: [],
+      required: false,
+    });
+    if (p.isCancel(picked)) return p.cancel('Nothing changed.');
+    chosenCaches = caches.filter((_, i) => picked.includes(i));
+  }
+
+  if (!chosenApps.length && !chosenDirs.length && !chosenCaches.length) return p.outro('Nothing selected.');
   const what = [
     chosenApps.length && `stop ${plural(chosenApps.length, 'process group')}`,
     chosenDirs.length && `delete ${bytes(chosenDirs.reduce((s, d) => s + d.bytes, 0))} in ${plural(chosenDirs.length, 'project')}`,
+    chosenCaches.length && `clear ${bytes(chosenCaches.reduce((s, c) => s + c.bytes, 0))} of caches`,
   ].filter(Boolean);
   const ok = await p.confirm({ message: `${what.join(' and ')}?` });
   if (p.isCancel(ok) || !ok) return p.cancel('Nothing changed.');
@@ -137,6 +150,23 @@ export async function machineCommand(opts: MachineOptions) {
       }
     }
     spin.stop(`Freed ${bytes(freed)} of disk`);
+  }
+  if (chosenCaches.length) {
+    const running = [...snapshot.procs.values()].map((x) => x.cmd ?? '').filter(Boolean);
+    const spin = p.spinner();
+    spin.start('Clearing caches');
+    let freed = 0;
+    for (const c of chosenCaches) {
+      spin.message(`Clearing ${c.tool}`);
+      try {
+        const skipped = await cleanCache(c, running);
+        freed += c.bytes;
+        if (skipped.length) p.log.warn(`${c.tool}: left ${skipped.join(', ')}, something runs from there`);
+      } catch (err) {
+        p.log.warn(`${c.tool}: ${(err as Error).message.split('\n')[0]}`);
+      }
+    }
+    spin.stop(`Cleared about ${bytes(freed)} of caches`);
   }
 }
 

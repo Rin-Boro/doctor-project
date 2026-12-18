@@ -156,8 +156,9 @@ npx repodoctor machine
       hackathon-2025  1.2 GB  13 months ago
 
   Package caches  6.4 GB safe to clear, installs download again what they need
-      yarn  3.7 GB  $ yarn cache clean
-      npm   2.7 GB  $ npm cache clean --force
+      yarn 1  3.7 GB  ~/AppData/Local/Yarn/Cache
+      npm     2.7 GB  ~/AppData/Local/npm-cache/_cacache, ~/AppData/Local/npm-cache/_npx
+      machine --clean or --watch clears them
 
   Can free 1.2 GB of RAM and 2.3 GB of disk
     $ npx repodoctor machine --clean
@@ -183,12 +184,12 @@ A screen that refreshes every few seconds (`--interval 5` to change it): CPU and
    [2] 2 dev servers for blog: stop the older one (:3000), frees 1.2 GB
    [3] next dev (dashboard) keeps growing: +640 MB in 6m, looks like a leak; restart it
    [4] 2 projects untouched for 30+ days keep 2.3 GB of node_modules and build caches
-   [5] yarn cache: 3.7 GB (yarn cache clean)
+   [5] yarn 1 cache: 3.7 GB
     ·  :3000 next dev · blog is reachable from your network; start it with --host 127.0.0.1 unless you test on a phone
     ·  Chrome uses 2.2 GB in 16 processes: close what you don't need there
 ```
 
-Press the number, then `y`. Only node processes can be stopped from there; for other programs it just tells you what they cost. On Windows the process list comes from one PowerShell kept open for the whole session, so watching costs about as much as the task manager.
+Package caches are cleared by deleting the cache folders themselves: `npm cache clean` skips `_npx`, and yarn 2+ doesn't know about the yarn 1 cache. A folder something is running from (an MCP server started with npx) is left alone. Press the number, then `y`. Only node processes can be stopped from there; for other programs it just tells you what they cost. On Windows the process list comes from one PowerShell kept open for the whole session, so watching costs about as much as the task manager.
 
 ## Fix
 

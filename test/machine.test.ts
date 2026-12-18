@@ -128,3 +128,16 @@ describe('servers', () => {
     expect(by(445).kind).toBe('system');
   });
 });
+
+describe('package caches', () => {
+  it('clears cache folders but leaves the one something runs from', async () => {
+    const { cleanCache } = await import('../src/machine/caches.js');
+    const root = fixture({ 'npm/_cacache/a': 'x'.repeat(100), 'npm/_npx/123/node_modules/mcp/index.js': 'y' });
+    const dirs = [join(root, 'npm/_cacache'), join(root, 'npm/_npx')];
+    const running = [`node ${join(root, 'npm/_npx/123/node_modules/mcp/index.js')}`];
+    const skipped = await cleanCache({ tool: 'npm', dirs, bytes: 101 }, running);
+    expect(skipped).toEqual([dirs[1]]);
+    expect(existsSync(dirs[0])).toBe(false);
+    expect(existsSync(dirs[1])).toBe(true);
+  });
+});

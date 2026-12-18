@@ -1,9 +1,8 @@
-import { exec } from 'node:child_process';
 import { cpus, freemem, totalmem } from 'node:os';
 import { basename } from 'node:path';
 import pc from 'picocolors';
 import { bytes, plural } from '../util.js';
-import { packageCaches, type PackageCache } from './caches.js';
+import { cleanCache, packageCaches, type PackageCache } from './caches.js';
 import { freeMemory } from './load.js';
 import { removeRegenerable, staleProjects, type StaleProject } from './modules.js';
 import { poll } from './poll.js';
@@ -80,8 +79,14 @@ export async function watchMachine(opts: { intervalMs: number; modulesRoot: stri
   let error = '';
   let free = freemem();
 
-  void packageCaches().then((c) => ((caches = c), draw()));
-  void staleProjects(opts.modulesRoot).then((s) => ((stale = s), draw()));
+  // disk changes slowly and measuring it reads a lot of files, so every 10 minutes is plenty
+  const measureDisk = () => {
+    void packageCaches().then((c) => ((caches = c), draw()));
+    void staleProjects(opts.modulesRoot).then((s) => ((stale = s), draw()));
+  };
+  measureDisk();
+  const diskTimer = setInterval(measureDisk, 10 * 60_000);
+  diskTimer.unref();
 
   const sampleCpu = () => {
     const now = cpus().map((c) => c.times);
@@ -199,18 +204,21 @@ export async function watchMachine(opts: { intervalMs: number; modulesRoot: stri
     }
     for (const c of caches ?? []) {
       out.push({
-        text: `${c.tool} cache: ${bytes(c.bytes)} (${c.command})`,
+        text: `${c.tool} cache: ${bytes(c.bytes)}`,
         action: {
-          confirm: `Run ${c.command}? Installs re-download what they need`,
-          run: () =>
-            new Promise((resolve) =>
-              exec(c.command, { timeout: 10 * 60_000, windowsHide: true }, (err) => {
-                if (!err) caches = caches?.filter((x) => x !== c);
-                resolve(
-                  err ? `${c.command} failed: ${err.message.split('\n')[0]}` : `${c.tool} cache cleaned, about ${bytes(c.bytes)} freed`,
-                );
-              }),
-            ),
+          confirm: `${c.command ? `Run ${c.command}` : `Clear the ${c.tool} cache`}? Installs download again what they need`,
+          run: async () => {
+            const running = [...snap!.procs.values()].map((p) => p.cmd ?? '').filter(Boolean);
+            try {
+              const skipped = await cleanCache(c, running);
+              caches = caches?.filter((x) => x !== c);
+              return skipped.length
+                ? `${c.tool} cache cleared, except ${skipped.join(', ')}: something runs from there`
+                : `${c.tool} cache cleared, about ${bytes(c.bytes)} freed`;
+            } catch (err) {
+              return `Couldn't clear the ${c.tool} cache: ${(err as Error).message.split('\n')[0]}`;
+            }
+          },
         },
       });
     }
