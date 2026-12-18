@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { allDeps, installed as hasModules, readJson, type Context, type PackageJson } from '../context.js';
 import { knip } from '../engines.js';
+import { migrationFor } from './migrations.js';
 import { run } from '../exec.js';
 import type { Check } from '../types.js';
 import { list, plural } from '../util.js';
@@ -126,7 +127,8 @@ export const outdated: Check = {
 
     const stale = Object.entries(data)
       .map(([name, info]) => ({ name, ...(Array.isArray(info) ? info[0] : info) }))
-      .filter((d) => d.current && d.latest && d.current !== d.latest);
+      // some packages put a release candidate on the latest tag; that's not an update to take
+      .filter((d) => d.current && d.latest && d.current !== d.latest && !/-/.test(d.latest));
     if (!stale.length) return { status: 'ok', summary: 'Dependencies up to date' };
 
     const majors = stale.filter((d) => major(d.latest) > major(d.current));
@@ -134,7 +136,12 @@ export const outdated: Check = {
     return {
       status: 'warn',
       summary: `${plural(stale.length, 'outdated dependency')}${majors.length ? ` (${majors.length} major)` : ''}`,
-      issues: stale.map((d) => ({ message: `${d.name} ${d.current} → ${d.latest}` })),
+      issues: stale.map((d) => {
+        if (major(d.latest) <= major(d.current)) return { message: `${d.name} ${d.current} → ${d.latest}` };
+        const m = migrationFor(ctx.root, d.name, major(d.current), major(d.latest));
+        const how = [m.codemod && `codemod: ${m.codemod}`, m.guide && `guide: ${m.guide}`].filter(Boolean).join(', ');
+        return { message: `${d.name} ${d.current} → ${d.latest}, major${how ? ` (${how})` : ''}` };
+      }),
       advice: majors.length ? `Update dependencies; review major bumps: ${list(majors.map((d) => d.name))}` : 'Update dependencies',
       command: update,
       minutes: 2 + majors.length * 10,

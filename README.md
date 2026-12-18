@@ -43,7 +43,7 @@ Each recommendation shows how many points it brings back, and they're sorted so 
 
 - TypeScript strict mode (follows `extends`, checks every tsconfig in a monorepo)
 - linter and formatter
-- unused, undeclared and outdated dependencies
+- unused, undeclared and outdated dependencies; a major update comes with its migration guide and codemod (Next.js, React, ESLint, Tailwind, Express and others) or the package's releases page
 - deprecated dependencies: packages nobody maintains anymore (with what people move to), versions deprecated for a security hole (with the closest fixed one in the same major), `@types/*` for libraries that ship their own types
 - deprecated APIs in your code: anything a library (or your own code) marks `@deprecated`, found through the TypeScript checker the way your editor strikes it through, with the reason from the docs (`<Button onClick>` in HeroUI, `React.MutableRefObject`, `url.parse`); skipped with `--quick`
 - framework APIs that were removed or are silently ignored: `defaultProps` and `propTypes` on function components in React 19, `ReactDOM.render`, `next/router` and `getServerSideProps` in the app router, `next/legacy/image`, `Link legacyBehavior`, `new Buffer()`
