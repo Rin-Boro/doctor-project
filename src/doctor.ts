@@ -15,6 +15,7 @@ import { CONFIG_FILE } from './config.js';
 import { createContext, matcher, type Context } from './context.js';
 import * as machine from './machine/checks.js';
 import * as repo from './repo/checks.js';
+import * as history from './repo/history.js';
 import * as layout from './structure/checks.js';
 import { checkScore, checkWeight, levelScore, overallScore } from './score.js';
 import type { Check, CheckOutcome, Level } from './types.js';
@@ -57,11 +58,14 @@ export const CHECKS: Check[] = [
   repo.gitRepo,
   repo.gitignore,
   security.secrets,
+  history.historySecrets,
   repo.committedEnv,
   repo.largeFiles,
   repo.readme,
   repo.license,
   repo.ci,
+  history.mergedBranches,
+  history.dependencyUpdates,
 ];
 
 // about the computer, not the project; off in CI where there's nothing to clean up

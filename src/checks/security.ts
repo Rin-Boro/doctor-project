@@ -101,7 +101,7 @@ export const envValidation: Check = {
   },
 };
 
-const SECRET_PATTERNS: [string, RegExp][] = [
+export const SECRET_PATTERNS: [string, RegExp][] = [
   ['AWS access key', /AKIA[0-9A-Z]{16}/],
   ['GitHub token', /gh[pousr]_[A-Za-z0-9]{36,}/],
   ['Slack token', /xox[baprs]-[A-Za-z0-9-]{10,}/],
@@ -111,8 +111,8 @@ const SECRET_PATTERNS: [string, RegExp][] = [
   ['private key', /-----BEGIN (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----/],
   ['hardcoded secret', /(?:api[_-]?key|secret|password|passwd|token)["']?\s*[:=]\s*["']([^"'\s]{12,})["']/i],
 ];
-const PLACEHOLDER = /example|xxx|your|change.?me|placeholder|dummy|\*\*\*|<|\$\{|process\.env|…|\.\.\./i;
-const SKIP_FILES =
+export const PLACEHOLDER = /example|xxx|your|change.?me|placeholder|dummy|\*\*\*|<|\$\{|process\.env|…|\.\.\./i;
+export const SKIP_FILES =
   /(^|\/)(package-lock\.json|pnpm-lock\.yaml|yarn\.lock|bun\.lock)$|\.(png|jpe?g|gif|ico|webp|svg|woff2?|ttf|eot|pdf|zip|gz|map|min\.js)$/i;
 
 function entropy(s: string): number {
@@ -124,11 +124,11 @@ function entropy(s: string): number {
 }
 
 // a real secret looks random: letters and digits, no spaces, high entropy
-function looksRandom(value: string): boolean {
+export function looksRandom(value: string): boolean {
   return value.length >= 16 && /\d/.test(value) && /[a-zA-Z]/.test(value) && !/\s/.test(value) && entropy(value) >= 3.5;
 }
 
-function mask(s: string): string {
+export function mask(s: string): string {
   return s.length <= 8 ? '****' : `${s.slice(0, 4)}…${s.slice(-2)}`;
 }
 

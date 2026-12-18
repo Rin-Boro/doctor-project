@@ -41,7 +41,7 @@ describe('broken project', () => {
     expect(byId(report, 'committed-env').command).toBe('git rm --cached .env');
     expect(byId(report, 'gitignore').summary).toBe('.gitignore misses .env');
 
-    expect(report.score).toBeLessThan(50);
+    expect(report.score).toBeLessThan(55);
     expect(report.recommendations[0].severity).toBe('error');
   }, 60_000);
 
