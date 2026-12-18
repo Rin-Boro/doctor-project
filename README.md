@@ -170,6 +170,17 @@ For scripts: `repodoctor machine --clean --yes --older-than 2h` stops abandoned 
 
 `node_modules` are searched in the given folder, or next to the current project if you run it inside one. `--all-servers` lists every listening port, including the ones of desktop programs and the OS. Works on Windows, macOS and Linux.
 
+### Cleaning up after agent sessions
+
+Agents start dev servers, watchers and test runners, and when the session ends they keep running. With a Claude Code `SessionEnd` hook that never happens:
+
+```bash
+npx repodoctor hook install            # your user settings, ~/.claude/settings.json
+npx repodoctor hook install --project  # this project only, .claude/settings.json
+```
+
+When a session ends, `repodoctor session-cleanup` stops the node processes that session started: everything under the agent's process, plus servers that already lost their parent shell if they started during the session in its folder. MCP servers, editors, other agents and other sessions are left alone, and `/clear` doesn't count as an ending. What got stopped is written to `~/.repodoctor/sessions.log`. `--keep vite,storybook` leaves those running, `--dry-run` shows what would go. Other settings in the file are kept as they are; `hook uninstall` removes only this hook.
+
 ### Live view
 
 ```bash

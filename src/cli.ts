@@ -139,6 +139,48 @@ cli
 
 cli.command('mcp', 'Run as an MCP server over stdio, for coding agents').action(() => serve(version));
 
+cli
+  .command('session-cleanup', 'Stop what the current agent session left running; meant for a SessionEnd hook')
+  .option('--dry-run', 'Only list what would be stopped')
+  .option('--keep <names>', 'Comma-separated labels or project names to leave running')
+  .option('--json', 'Print the result as JSON')
+  .action(async (opts) => {
+    const { sessionCleanup } = await import('./machine/session.js');
+    await sessionCleanup(opts);
+  });
+
+cli
+  .command('hook <action>', 'Clean up after Claude Code sessions: hook install | uninstall | status')
+  .option('--project [dir]', 'Use the project settings (.claude/settings.json) instead of your user settings')
+  .action(async (action: string, opts) => {
+    const { hookStatus, installHook, uninstallHook } = await import('./machine/hook.js');
+    const project = opts.project === true ? '.' : opts.project;
+    try {
+      if (action === 'install') {
+        const r = installHook(project);
+        console.log(r.changed ? `Added a SessionEnd hook to ${r.file}:\n  ${r.command}` : `Already installed in ${r.file}`);
+        if (r.changed)
+          console.log(
+            pc.dim(
+              'When a session ends, dev servers, watchers and workers it started get stopped. MCP servers, editors and agents are left alone.',
+            ),
+          );
+      } else if (action === 'uninstall') {
+        const r = uninstallHook(project);
+        console.log(r.changed ? `Removed the hook from ${r.file}` : `No repodoctor hook in ${r.file}`);
+      } else if (action === 'status') {
+        const r = hookStatus(project);
+        console.log(r.installed ? `Installed in ${r.file}` : `Not installed in ${r.file}. Run: repodoctor hook install`);
+      } else {
+        console.error(`Unknown action "${action}": use install, uninstall or status`);
+        process.exitCode = 2;
+      }
+    } catch (err) {
+      console.error((err as Error).message);
+      process.exitCode = 2;
+    }
+  });
+
 cli.help();
 cli.version(version);
 cli.parse();

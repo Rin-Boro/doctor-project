@@ -141,3 +141,59 @@ describe('package caches', () => {
     expect(existsSync(dirs[1])).toBe(true);
   });
 });
+
+describe('session cleanup', () => {
+  it('stops what this agent session started and nothing else', async () => {
+    const { makeSnapshot } = await import('../src/machine/snapshot.js');
+    const { sessionLeftovers } = await import('../src/machine/session.js');
+    const root = fixture({ 'app/package.json': '{}', 'app/.next/build/postcss.js': '', 'other/package.json': '{}' }).replace(/\\/g, '/');
+    const t = Date.now() - 3600_000;
+    const p = (pid: number, ppid: number, name: string, started: number, cmd?: string): Proc => ({
+      pid,
+      ppid,
+      name,
+      started,
+      rss: 5e7,
+      cmd,
+    });
+    const snap = makeSnapshot(
+      [
+        p(10, 1, 'claude.exe', t),
+        p(11, 10, 'bash.exe', t + 1000),
+        p(12, 11, 'node.exe', t + 2000, `node ${root}/app/node_modules/vite/bin/vite.js`),
+        p(13, 10, 'node.exe', t + 500, 'node C:/x/node_modules/@modelcontextprotocol/server-filesystem/dist/index.js'),
+        p(20, 10, 'bash.exe', t + 9000),
+        p(21, 20, 'node.exe', t + 9100, 'node C:/x/repodoctor/dist/cli.js session-cleanup'),
+        p(30, 999, 'node.exe', t + 3000, `node ${root}/app/.next/build/postcss.js`),
+        p(31, 998, 'node.exe', t - 5000, `node ${root}/app/.next/build/postcss.js`),
+        p(50, 1, 'claude.exe', t),
+        p(51, 50, 'node.exe', t + 100, `node ${root}/other/node_modules/next/dist/bin/next dev`),
+      ],
+      [{ pid: 12, port: 5173, address: '127.0.0.1' }],
+      t + 10_000,
+    );
+    const { agent, apps } = sessionLeftovers(snap, { self: 21, cwd: `${root}/app` });
+    expect(agent?.pid).toBe(10);
+    expect(apps.map((a) => a.pid).sort()).toEqual([12, 30]);
+  });
+});
+
+describe('hook install', () => {
+  it('adds and removes the SessionEnd hook without touching other settings', async () => {
+    const { installHook, uninstallHook, hookStatus } = await import('../src/machine/hook.js');
+    const other = { hooks: [{ type: 'command', command: 'echo bye' }] };
+    const root = fixture({ '.claude/settings.json': { model: 'opus', hooks: { SessionEnd: [other] } } });
+    const file = join(root, '.claude/settings.json');
+
+    expect(installHook(root).changed).toBe(true);
+    expect(installHook(root).changed).toBe(false);
+    expect(hookStatus(root).installed).toBe(true);
+    const s = JSON.parse(readFileSync(file, 'utf8'));
+    expect(s.model).toBe('opus');
+    expect(s.hooks.SessionEnd).toHaveLength(2);
+    expect(s.hooks.SessionEnd[1].hooks[0].command).toMatch(/session-cleanup$/);
+
+    expect(uninstallHook(root).changed).toBe(true);
+    expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual({ model: 'opus', hooks: { SessionEnd: [other] } });
+  });
+});
