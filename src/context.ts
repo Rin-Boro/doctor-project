@@ -1,5 +1,7 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
+import picomatch from 'picomatch';
+import { loadConfig, type Config } from './config.js';
 import { run } from './exec.js';
 
 export type PackageManager = 'npm' | 'pnpm' | 'yarn' | 'bun';
@@ -28,6 +30,10 @@ export interface Context {
   files: string[];
   tracked: Set<string>;
   quick: boolean;
+  config: Config;
+  configError?: string;
+  // true for files the config tells us to leave alone
+  ignored: (file: string) => boolean;
   cache: Map<string, unknown>;
 }
 
@@ -130,6 +136,16 @@ export async function createContext(root: string, opts: { quick?: boolean } = {}
     files = walk(root);
   }
 
+  let config: Config = {};
+  let configError: string | undefined;
+  try {
+    config = loadConfig(root)?.config ?? {};
+  } catch (err) {
+    configError = (err as Error).message;
+  }
+  const ignored = matcher(config.ignore);
+  files = files.filter((f) => !ignored(f));
+
   return {
     root,
     pkg,
@@ -142,8 +158,21 @@ export async function createContext(root: string, opts: { quick?: boolean } = {}
     files,
     tracked,
     quick: Boolean(opts.quick),
+    config,
+    configError,
+    ignored,
     cache: new Map(),
   };
+}
+
+// "src/gen" and "src/gen/**" both mean the whole folder; issue paths may end in :line
+export function matcher(globs: string[] | undefined): (file: string) => boolean {
+  if (!globs?.length) return () => false;
+  const m = picomatch(
+    globs.flatMap((g) => [g, `${g.replace(/\/+$/, '')}/**`]),
+    { dot: true },
+  );
+  return (file) => m(file.replace(/:\d+(-\d+)?$/, ''));
 }
 
 // run something once per context and share the result between checks

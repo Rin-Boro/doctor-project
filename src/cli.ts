@@ -11,7 +11,7 @@ import { readHistory, saveHistory, trendOf } from './history.js';
 import { fixCommand } from './fix/command.js';
 import { machineCommand } from './machine/command.js';
 import { serve } from './mcp.js';
-import { renderHtml } from './reporters/html.js';
+import { renderDiffHtml, renderHtml } from './reporters/html.js';
 import { badge, renderDiffMarkdown, renderMarkdown } from './reporters/markdown.js';
 import { renderDiff, renderTerminal } from './reporters/terminal.js';
 import * as layout from './structure/checks.js';
@@ -44,7 +44,7 @@ cli
     const history = readHistory(root);
     if (opts.save) await saveHistory(root, report);
     if (opts.badge) writeFileSync(resolve(opts.badge), `${JSON.stringify(badge(report.score), null, 2)}\n`);
-    if (opts.html) writeFileSync(resolve(opts.html), renderHtml(report));
+    if (opts.html) writeFileSync(resolve(opts.html), renderHtml(report, { history: readHistory(root) }));
 
     if (opts.json) {
       process.stdout.write(`${JSON.stringify({ version, ...report }, null, 2)}\n`);
@@ -94,6 +94,7 @@ cli
   .option('--dir <dir>', 'Project folder', { default: '.' })
   .option('--json', 'Print the comparison as JSON')
   .option('--md', 'Print it as markdown, for a PR comment')
+  .option('--html <file>', 'Also write the comparison as an HTML page')
   .option('--quick', 'Skip slow checks')
   .option('--fail-on-drop <n>', 'Exit with code 1 if the score drops by more than n')
   .option('--min-score <n>', 'Exit with code 1 if the score is lower')
@@ -106,6 +107,7 @@ cli
       console.error((err as Error).message);
       process.exit(2);
     }
+    if (opts.html) writeFileSync(resolve(opts.html), renderDiffHtml(result));
     if (opts.json) process.stdout.write(`${JSON.stringify({ version, ...result }, null, 2)}\n`);
     else if (opts.md) process.stdout.write(renderDiffMarkdown(result));
     else console.log(renderDiff(result));

@@ -74,9 +74,15 @@ export const deadCode: Check = {
       summary: parts.join(', '),
       issues: [
         ...files.map((f) => ({ message: 'unused file', file: f })),
-        ...exports.map((e) => ({ message: `unused export ${e.name}`, file: e.file })),
+        ...exports.map((e) => ({ message: `unused export ${e.name}`, file: e.line ? `${e.file}:${e.line}` : e.file })),
       ],
-      advice: files.length ? `Delete ${plural(files.length, 'unused file')} (npx knip --fix to clean up)` : undefined,
+      advice: files.length ? `Delete ${plural(files.length, 'unused file')}` : undefined,
+      // a handful is easy to look over before deleting; a long list goes through knip
+      command: !files.length
+        ? undefined
+        : files.length <= 3
+          ? `${ctx.git ? 'git rm' : 'rm'} ${files.join(' ')}`
+          : 'npx knip --fix --fix-type files --allow-remove-files',
       minutes: files.length ? 3 + files.length : 0,
       score: Math.max(0, 1 - files.length * 0.05 - exports.length * 0.01),
     };

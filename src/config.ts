@@ -1,6 +1,13 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { readJson, type PackageJson } from './context.js';
+
+function readJson<T>(file: string): T | null {
+  try {
+    return JSON.parse(readFileSync(file, 'utf8')) as T;
+  } catch {
+    return null;
+  }
+}
 
 export type Kind = 'page' | 'component' | 'hook';
 export type NamingCase = 'PascalCase' | 'camelCase' | 'kebab-case';
@@ -26,8 +33,16 @@ export interface StructureConfig {
   ignoreDirs?: string[];
 }
 
+interface CheckConfig {
+  // issues in these files don't count
+  ignore?: string[];
+}
+
 export interface Config {
   structure?: StructureConfig;
+  // files left out of every check: generated code, vendored libraries
+  ignore?: string[];
+  checks?: Record<string, 'off' | CheckConfig>;
 }
 
 export const CONFIG_FILE = 'repodoctor.config.json';
@@ -39,7 +54,7 @@ export function loadConfig(root: string): { config: Config; file: string } | nul
     if (!config) throw new Error(`${CONFIG_FILE} is not valid JSON`);
     return { config, file: CONFIG_FILE };
   }
-  const pkg = readJson<PackageJson>(join(root, 'package.json'));
+  const pkg = readJson<{ repodoctor?: unknown }>(join(root, 'package.json'));
   if (pkg?.repodoctor && typeof pkg.repodoctor === 'object') return { config: pkg.repodoctor as Config, file: 'package.json' };
   return null;
 }

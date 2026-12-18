@@ -6,7 +6,8 @@ import * as perf from './checks/performance.js';
 import * as quality from './checks/quality.js';
 import * as security from './checks/security.js';
 import * as structure from './checks/structure.js';
-import { createContext, type Context } from './context.js';
+import { CONFIG_FILE } from './config.js';
+import { createContext, matcher, type Context } from './context.js';
 import * as machine from './machine/checks.js';
 import * as repo from './repo/checks.js';
 import * as layout from './structure/checks.js';
@@ -91,6 +92,21 @@ async function runCheck(check: Check, ctx: Context): Promise<CheckOutcome> {
   }
 }
 
+// issues the config says to ignore drop out, and the check's score goes up by their share
+function applyIgnores(o: CheckOutcome, ctx: Context): CheckOutcome {
+  const rule = ctx.config.checks?.[o.id];
+  const own = matcher(typeof rule === 'object' ? rule.ignore : undefined);
+  if (!o.issues?.length) return o;
+  const kept = o.issues.filter((i) => !i.file || !(ctx.ignored(i.file) || own(i.file)));
+  const dropped = o.issues.length - kept.length;
+  if (!dropped) return o;
+  if (!kept.length && (o.status === 'warn' || o.status === 'error')) {
+    return { ...o, status: 'ok', summary: `${o.summary} (ignored in config)`, issues: [], advice: undefined, command: undefined, score: 1 };
+  }
+  const score = o.score ?? { ok: 1, warn: 0.5, error: 0, skip: 1 }[o.status];
+  return { ...o, issues: kept, summary: `${o.summary}, ${dropped} ignored`, score: score + (1 - score) * (dropped / o.issues.length) };
+}
+
 function recommend(checks: CheckOutcome[]): Recommendation[] {
   const recs = checks
     .filter((o) => (o.status === 'warn' || o.status === 'error') && o.advice)
@@ -125,10 +141,15 @@ export async function diagnose(
   const ctx = await createContext(root, opts);
   const withMachine = opts.machine ?? !process.env.CI;
   const all = opts.checks ?? [...CHECKS, ...(withMachine ? MACHINE_CHECKS : [])];
-  const selected = all.filter((c) => !(ctx.quick && c.slow) && (opts.measure || !c.measure));
+  const off = (c: Check) => ctx.config.checks?.[c.id] === 'off';
+  const selected = all.filter((c) => !(ctx.quick && c.slow) && (opts.measure || !c.measure) && !off(c));
   const checks = await Promise.all(selected.filter((c) => !c.measure).map((c) => runCheck(c, ctx)));
   // one at a time and after everything else, so nothing competes with them for CPU
   for (const c of selected.filter((c) => c.measure)) checks.push(await runCheck(c, ctx));
+  for (const c of all.filter(off)) {
+    checks.push({ id: c.id, level: c.level, category: c.category, status: 'skip', summary: `${c.id}: turned off in config`, ms: 0 });
+  }
+  checks.forEach((o, i) => (checks[i] = applyIgnores(o, ctx)));
 
   const levels = {
     project: levelScore('project', checks),
@@ -137,6 +158,10 @@ export async function diagnose(
   };
   const recommendations = recommend(checks);
   const notes: string[] = [];
+  if (ctx.configError) notes.push(`${ctx.configError}, so it was not used.`);
+  const known = new Set([...CHECKS, ...MACHINE_CHECKS].map((c) => c.id));
+  const unknown = Object.keys(ctx.config.checks ?? {}).filter((id) => !known.has(id));
+  if (unknown.length) notes.push(`Unknown checks in ${CONFIG_FILE}: ${unknown.join(', ')}.`);
   if (levels.project == null) notes.push('No package.json or JS/TS sources found, so only repository checks apply.');
   return {
     name: ctx.pkg?.name ?? basename(root),

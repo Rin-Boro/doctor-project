@@ -41,3 +41,21 @@ export function overallScore(levels: Partial<Record<Level, number | null>>): num
   }
   return total ? Math.round(earned / total) : 0;
 }
+
+export interface CategoryScore {
+  category: Category;
+  earned: number;
+  max: number;
+}
+
+// where a level's points go: what each category could give and what it gave
+export function categoryScores(level: Level, all: CheckOutcome[]): CategoryScore[] {
+  return (Object.keys(WEIGHTS[level]) as Category[])
+    .map((category) => {
+      const active = all.filter((o) => o.level === level && o.category === category && o.status !== 'skip');
+      const max = active.reduce((s, o) => s + checkWeight(o, all), 0);
+      const earned = active.reduce((s, o) => s + checkWeight(o, all) * checkScore(o), 0);
+      return { category, earned, max };
+    })
+    .filter((c) => c.max > 0);
+}

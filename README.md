@@ -205,6 +205,32 @@ repodoctor mcp            MCP server over stdio, for coding agents
   --no-machine     leave this computer's processes out of the score (automatic when CI is set)
 ```
 
+### HTML report
+
+`--html report.html` writes a single file with no outside requests. File paths in it open in your editor at the right line (VS Code, Cursor, Windsurf, Zed, WebStorm or IDEA, picked at the top of the page). Each level shows where its points went by category, there's a filter for issues, and with `--save` history the score trend is drawn under the header. `repodoctor diff main --html diff.html` does the same for a comparison.
+
+### Turning checks off
+
+Some findings are fine for your project: generated code, a vendored library, a dev tool you really do need at runtime. Say so in `repodoctor.config.json`:
+
+```json
+{
+  "ignore": ["src/generated", "public/vendor"],
+  "checks": {
+    "formatter": "off",
+    "big-files": { "ignore": ["src/data/*.ts"] }
+  }
+}
+```
+
+`ignore` leaves files out of every check. Under `checks`, `"off"` drops a check from the score, and `ignore` hides its issues in matching files; the check's score goes up by their share. Check ids:
+
+- project: `typescript`, `lint`, `formatter`, `deps-installed`, `deps-outdated`, `deps-unused`, `circular`, `dead-code`, `duplicates`, `structure-placement`, `structure-boundaries`, `structure-naming`, `structure-drift`, `env-validation`, `lockfile`, `tests`, `heavy-deps`, `dev-in-deps`, `bundle`, `big-files`, `assets`, `build-time`, `test-time`, `dev-server`
+- repo: `git`, `gitignore`, `secrets`, `committed-env`, `large-files`, `readme`, `license`, `ci`
+- machine: `processes`, `memory`, `ports`
+
+The id is also shown when you hover a check in the HTML report.
+
 ### --measure
 
 Runs `build`, then `test`, then starts the `dev` script, once the other checks are done:

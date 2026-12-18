@@ -21,6 +21,7 @@ function binOf(pkg: string, rel: string): string {
 
 interface KnipItem {
   name: string;
+  line?: number;
 }
 
 export interface KnipReport {
@@ -28,7 +29,7 @@ export interface KnipReport {
   dependencies: { name: string; file: string }[];
   devDependencies: { name: string; file: string }[];
   unlisted: { name: string; file: string }[];
-  exports: { name: string; file: string }[];
+  exports: { name: string; file: string; line?: number }[];
 }
 
 interface KnipRawIssue {
@@ -59,12 +60,16 @@ export function knip(ctx: Context): Promise<KnipReport | null> {
     const files = new Set(raw.files ?? []);
     for (const issue of raw.issues ?? []) {
       for (const f of issue.files ?? []) files.add(f.name || issue.file);
-      for (const key of ['dependencies', 'devDependencies', 'unlisted', 'exports'] as const) {
+      for (const key of ['dependencies', 'devDependencies', 'unlisted'] as const) {
         for (const item of issue[key] ?? []) report[key].push({ name: item.name, file: issue.file });
       }
-      for (const item of issue.types ?? []) report.exports.push({ name: item.name, file: issue.file });
+      for (const item of issue.exports ?? []) report.exports.push({ name: item.name, file: issue.file, line: item.line });
+      for (const item of issue.types ?? []) report.exports.push({ name: item.name, file: issue.file, line: item.line });
     }
-    report.files = [...files].map((f) => f.replace(/\\/g, '/'));
+    report.files = [...files].map((f) => f.replace(/\\/g, '/')).filter((f) => !ctx.ignored(f));
+    for (const key of ['dependencies', 'devDependencies', 'unlisted', 'exports'] as const) {
+      report[key] = report[key].filter((d) => !ctx.ignored(d.file)) as never;
+    }
     return report;
   });
 }
@@ -102,14 +107,31 @@ export function jscpd(ctx: Context): Promise<CpdReport | null> {
     try {
       await run(
         process.execPath,
-        [binOf('jscpd', 'run-jscpd.js'), '.', '-r', 'json', '-o', out, '-s', '-f', 'javascript,typescript,jsx,tsx', '-i', IGNORE],
+        // under 10 lines it's mostly imports, props and JSX boilerplate, not something worth extracting
+        [
+          binOf('jscpd', 'run-jscpd.js'),
+          '.',
+          '-r',
+          'json',
+          '-o',
+          out,
+          '-s',
+          '--min-lines',
+          '10',
+          '-f',
+          'javascript,typescript,jsx,tsx',
+          '-i',
+          [IGNORE, ...(ctx.config.ignore ?? []).map((g) => `**/${g.replace(/\/+$/, '')}/**`)].join(','),
+        ],
         { cwd: ctx.root, timeout: 60_000 },
       );
       const report = JSON.parse(readFileSync(join(out, 'jscpd-report.json'), 'utf8'));
       const loc = (f: { name: string; start: number; end: number }) => `${f.name.replace(/\\/g, '/')}:${f.start}-${f.end}`;
       return {
         percentage: report.statistics?.total?.percentage ?? 0,
-        clones: (report.duplicates ?? []).map((d: any) => ({ lines: d.lines, a: loc(d.firstFile), b: loc(d.secondFile) })),
+        clones: (report.duplicates ?? [])
+          .map((d: any) => ({ lines: d.lines, a: loc(d.firstFile), b: loc(d.secondFile) }))
+          .filter((c: Clone) => !ctx.ignored(c.a) && !ctx.ignored(c.b)),
       };
     } catch {
       return null;
