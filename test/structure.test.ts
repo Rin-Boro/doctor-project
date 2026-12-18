@@ -116,3 +116,63 @@ describe('init', () => {
     expect(report.checks.filter((c) => c.status === 'warn' || c.status === 'error')).toEqual([]);
   }, 60_000);
 });
+
+const nestPkg = { name: 'api', dependencies: { '@nestjs/core': '^11.0.0', '@nestjs/common': '^11.0.0' } };
+
+describe('nest preset', () => {
+  it('flags a service importing a controller and PascalCase file names', async () => {
+    const root = fixture(
+      {
+        'package.json': nestPkg,
+        'src/main.ts': "import { AppModule } from './app.module';\nexport const app = AppModule;\n",
+        'src/app.module.ts':
+          "import { UsersController } from './users/users.controller';\nexport class AppModule { c = UsersController; }\n",
+        'src/users/users.controller.ts':
+          "import { UsersService } from './UsersService';\nexport class UsersController { s = UsersService; }\n",
+        'src/users/UsersService.ts':
+          "import { UsersController } from './users.controller';\nexport class UsersService { c = UsersController; }\n",
+        'src/users/dto/create-user.dto.ts': 'export class CreateUserDto { name = ""; }\n',
+      },
+      { git: true },
+    );
+    const naming = await check(root, 'structure-naming');
+    expect(naming.issues?.map((i) => i.file)).toEqual(['src/users/UsersService.ts']);
+
+    writeFileSync(
+      join(root, 'src/users/users.service.ts'),
+      "import { UsersController } from './users.controller';\nexport class UsersService { c = UsersController; }\n",
+    );
+    const bounds = await check(root, 'structure-boundaries');
+    expect(bounds.issues).toEqual([
+      { file: 'src/users/users.service.ts', message: 'imports src/users/users.controller.ts (services → controllers)' },
+    ]);
+  }, 60_000);
+});
+
+describe('monorepo', () => {
+  it('uses a preset per workspace', async () => {
+    const root = fixture(
+      {
+        'package.json': { name: 'mono', private: true, workspaces: ['apps/*'] },
+        'apps/web/package.json': { name: 'web', dependencies: { next: '^15.0.0', react: '^19.0.0' } },
+        'apps/web/app/page.tsx':
+          "import { Hero } from '../components/Hero';\nexport function Banner() { return <b />; }\nexport default function Page() { return <Hero />; }\n",
+        'apps/web/components/Hero.tsx': 'export const Hero = () => <h1 />;\n',
+        'apps/api/package.json': nestPkg,
+        'apps/api/src/main.ts': 'export const port = 3000;\n',
+        'apps/api/src/users/users.service.ts':
+          "import { UsersController } from './users.controller';\nexport class UsersService { c = UsersController; }\n",
+        'apps/api/src/users/users.controller.ts': 'export class UsersController {}\n',
+      },
+      { git: true },
+    );
+    const ctx = await createContext(root);
+    const { structure } = await import('../src/structure/model.js');
+    expect(structure(ctx)?.preset).toBe('api: nest, web: nextjs-app');
+
+    const placement = await check(root, 'structure-placement');
+    expect(placement.issues?.map((i) => i.file)).toEqual(['apps/web/app/page.tsx']);
+    const bounds = await check(root, 'structure-boundaries');
+    expect(bounds.issues?.[0].message).toBe('imports apps/api/src/users/users.controller.ts (api/services → api/controllers)');
+  }, 60_000);
+});

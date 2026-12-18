@@ -5,6 +5,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { diff } from '../src/diff.js';
 import { diagnose } from '../src/doctor.js';
 import { readHistory, saveHistory, trendOf } from '../src/history.js';
+import { renderHtml } from '../src/reporters/html.js';
 import { badge, MARKER, renderDiffMarkdown, renderMarkdown } from '../src/reporters/markdown.js';
 import { cleanup, fixture } from './helpers.js';
 
@@ -68,5 +69,15 @@ describe('reports for CI', () => {
     expect(history).toHaveLength(2);
     expect(history[0].commit).toMatch(/^[0-9a-f]{7,}$/);
     expect(trendOf(history, report.score)?.delta).toBe(5);
+  }, 60_000);
+
+  it('renders a self-contained html page with escaped text', async () => {
+    const root = project();
+    const report = await diagnose(root, { quick: true, machine: false });
+    const html = renderHtml({ ...report, name: '<script>x</script>' });
+    expect(html.startsWith('<!DOCTYPE html>')).toBe(true);
+    expect(html).toContain('&lt;script&gt;x&lt;/script&gt;');
+    expect(html).not.toMatch(/<(link|img)\b|src="http/);
+    expect(html).toContain(`aria-label="Health ${report.score} of 100"`);
   }, 60_000);
 });

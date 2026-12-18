@@ -115,9 +115,11 @@ It only writes down rules the project mostly follows already, so the config desc
 - `{ "slices": "features" }`: `features/auth` must not import `features/cart`.
 - `{ "files": glob, "naming": "PascalCase" | "camelCase" | "kebab-case" }`
 - `unknownDirs`: report folders that aren't part of any layer. `ignoreDirs` lists exceptions.
-- `preset`: start from `nextjs-app`, `nextjs-pages`, `vite-react` or `fsd` and add your own rules on top.
+- `preset`: start from `nextjs-app`, `nextjs-pages`, `vite-react`, `fsd` or `nest` and add your own rules on top.
 
 Without a config, repodoctor guesses the preset from the stack and only applies the rules that make sense for the folders you have.
+
+In a monorepo each workspace gets its own preset (or its own `repodoctor.config.json`), so `apps/web` can be checked as a Next.js app and `apps/api` as a NestJS service in one run. Layers are named after the workspace: `web/ui`, `api/services`.
 
 The config can also live under `"repodoctor"` in package.json.
 
@@ -199,6 +201,7 @@ repodoctor mcp            MCP server over stdio, for coding agents
   --measure        run build, tests and the dev server: time, memory, and whether they work at all
   --save           keep the result in .repodoctor/history.json and show the trend next time
   --badge <file>   write a shields.io endpoint JSON with the score
+  --html <file>    write the report as one HTML page, to open in a browser or keep as a CI artifact
   --no-machine     leave this computer's processes out of the score (automatic when CI is set)
 ```
 
@@ -256,7 +259,7 @@ jobs:
       - run: npm ci
       - uses: <owner>/repodoctor@v1
         with:
-          fail-on-drop: 3     # fail if the PR costs more than 3 points
+          fail-on-drop: 3 # fail if the PR costs more than 3 points
           min-score: 60
 ```
 
@@ -294,14 +297,14 @@ Cursor, Windsurf and others (`mcp.json`):
 }
 ```
 
-| Tool | What for |
-|---|---|
-| `check` | score and every problem with fix commands |
-| `diff` | what the current changes made better or worse than `main` |
-| `structure` | the project's folder and import rules; with `kind` and `name`, the path for a new component or hook |
-| `machine` | node processes left behind, with memory and ports |
-| `stop_processes` | stop some of them (marked destructive, so the client asks you first) |
-| `fix` | list the safe fixes, or apply them on a clean git tree |
+| Tool             | What for                                                                                            |
+| ---------------- | --------------------------------------------------------------------------------------------------- |
+| `check`          | score and every problem with fix commands                                                           |
+| `diff`           | what the current changes made better or worse than `main`                                           |
+| `structure`      | the project's folder and import rules; with `kind` and `name`, the path for a new component or hook |
+| `machine`        | node processes left behind, with memory and ports                                                   |
+| `stop_processes` | stop some of them (marked destructive, so the client asks you first)                                |
+| `fix`            | list the safe fixes, or apply them on a clean git tree                                              |
 
 A few lines in `AGENTS.md` or `CLAUDE.md` make the agent actually use it:
 
@@ -319,8 +322,8 @@ The project score is split into categories: dependencies 20, structure 20, types
 
 ## Roadmap
 
-- HTML report
-- presets for NestJS and monorepos with several apps
+- presets for Nuxt and SvelteKit
+- checks for Python and Go parts of a repo
 
 ## License
 

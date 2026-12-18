@@ -16,7 +16,7 @@ function bar(score: number, width = 30): string {
   return colorFor(score)('━'.repeat(filled)) + pc.dim('─'.repeat(width - filled));
 }
 
-function duration(minutes: number): string {
+export function duration(minutes: number): string {
   if (minutes < 60) return `${minutes} min`;
   const h = Math.floor(minutes / 60);
   const m = minutes % 60;

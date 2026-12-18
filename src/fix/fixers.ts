@@ -146,9 +146,7 @@ async function unusedDeps(ctx: Context): Promise<Fix[]> {
 }
 
 async function devTools(ctx: Context): Promise<Fix[]> {
-  // unused ones get removed instead of moved
-  const unused = new Set((await knip(ctx))?.dependencies.map((d) => d.name));
-  const names = misplacedDevTools(ctx).filter((n) => !unused.has(n));
+  const names = await misplacedDevTools(ctx);
   if (!names.length) return [];
   const cmd = addDevCmd(ctx, names.join(' '));
   return [

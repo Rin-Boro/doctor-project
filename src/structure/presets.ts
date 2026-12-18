@@ -83,6 +83,28 @@ function viteReact(): StructureConfig {
   };
 }
 
+function nest(): StructureConfig {
+  return {
+    preset: 'nest',
+    layers: {
+      common: 'src/{common,shared}/**',
+      controllers: 'src/**/*.controller.ts',
+      dto: ['src/**/dto/**', 'src/**/*.dto.ts'],
+      entities: ['src/**/{entities,schemas}/**', 'src/**/*.{entity,schema}.ts'],
+      services: ['src/**/*.{service,repository}.ts'],
+      modules: 'src/**/*.module.ts',
+    },
+    rules: [
+      { from: 'services', deny: ['controllers', 'modules'] },
+      { from: 'entities', deny: ['controllers', 'services', 'modules', 'dto'] },
+      { from: 'dto', deny: ['controllers', 'services', 'modules'] },
+      { from: 'common', deny: ['controllers', 'services', 'modules'] },
+      // users.service.ts, create-user.dto.ts: the part before the first dot
+      { files: 'src/**/*.ts', naming: 'kebab-case' },
+    ],
+  };
+}
+
 const FSD = ['app', 'pages', 'widgets', 'features', 'entities', 'shared'];
 
 function fsd(): StructureConfig {
@@ -99,7 +121,7 @@ function fsd(): StructureConfig {
   };
 }
 
-export const PRESETS = ['nextjs-app', 'nextjs-pages', 'vite-react', 'fsd'];
+export const PRESETS = ['nextjs-app', 'nextjs-pages', 'vite-react', 'fsd', 'nest'];
 
 export function preset(ctx: Context, name: string): StructureConfig | null {
   switch (name) {
@@ -111,6 +133,8 @@ export function preset(ctx: Context, name: string): StructureConfig | null {
       return viteReact();
     case 'fsd':
       return fsd();
+    case 'nest':
+      return nest();
     default:
       return null;
   }
@@ -119,6 +143,7 @@ export function preset(ctx: Context, name: string): StructureConfig | null {
 export function detectPreset(ctx: Context): string | null {
   const fsdDirs = FSD.filter((d) => existsSync(join(ctx.root, 'src', d)));
   if (fsdDirs.length >= 4 && fsdDirs.includes('shared')) return 'fsd';
+  if (ctx.frameworks.includes('nest') && existsSync(join(ctx.root, 'src'))) return 'nest';
   if (ctx.frameworks.includes('next')) {
     if (prefix(ctx, 'app') !== null) return 'nextjs-app';
     if (prefix(ctx, 'pages') !== null) return 'nextjs-pages';

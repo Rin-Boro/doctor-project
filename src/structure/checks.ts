@@ -9,9 +9,11 @@ import { fileInfo, kindOf, structure, structureFiles, type Structure } from './m
 
 const NO_RULES: Result = { status: 'skip', summary: 'No structure rules (run repodoctor init to set them up)' };
 
-// entry points like src/main.tsx or src/App.tsx sit at the top on purpose
-function isEntry(file: string): boolean {
-  return !file.includes('/') || /^src\/[^/]+$/.test(file);
+// entry points like src/main.tsx or src/App.tsx sit at the top on purpose, in every package of a monorepo too
+function isEntry(ctx: Context, file: string): boolean {
+  const dir = dirname(file);
+  const pkgRoot = (d: string) => d === '.' || ctx.files.includes(`${d}/package.json`);
+  return pkgRoot(dir) || (basename(dir) === 'src' && pkgRoot(dirname(dir)));
 }
 
 function moveTarget(s: Structure, layer: string, name: string): string {
@@ -34,7 +36,7 @@ export function misplaced(ctx: Context): Misplaced[] | 'no-config' | 'no-rules' 
 
   const issues: Misplaced[] = [];
   for (const file of structureFiles(ctx)) {
-    if (isEntry(file)) continue;
+    if (isEntry(ctx, file)) continue;
     const kind = kindOf(ctx, s, file);
     if (!kind) continue;
     const ext = extname(file);

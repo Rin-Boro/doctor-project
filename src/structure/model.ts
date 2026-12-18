@@ -1,9 +1,9 @@
-import { existsSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, readFileSync } from 'node:fs';
+import { join, posix } from 'node:path';
 import picomatch from 'picomatch';
 import ts from 'typescript';
 import { loadConfig, type Kind, type Rule, type StructureConfig } from '../config.js';
-import { readText, sourceFiles, TEST_RE, type Context } from '../context.js';
+import { frameworksOf, readJson, readText, sourceFiles, TEST_RE, type Context, type PackageJson } from '../context.js';
 import { detectPreset, preset } from './presets.js';
 
 export interface Structure {
@@ -63,17 +63,14 @@ export function buildStructure(ctx: Context, config: StructureConfig, explicit: 
   };
 }
 
-export function structure(ctx: Context): Structure | null {
-  const key = 'structure';
-  if (ctx.cache.has(key)) return ctx.cache.get(key) as Structure | null;
-
-  let result: Structure | null = null;
+// the config file, or the preset that fits the stack
+function single(ctx: Context): Structure | null {
   const loaded = loadConfig(ctx.root);
   const user = loaded?.config.structure;
   if (user) {
     const base = user.preset ? preset(ctx, user.preset) : null;
     if (user.preset && !base) throw new Error(`Unknown structure preset "${user.preset}"`);
-    result = buildStructure(
+    return buildStructure(
       ctx,
       {
         ...base,
@@ -84,10 +81,91 @@ export function structure(ctx: Context): Structure | null {
       },
       true,
     );
-  } else {
-    const name = detectPreset(ctx);
-    const config = name ? preset(ctx, name) : null;
-    if (config) result = buildStructure(ctx, config, false);
+  }
+  const name = detectPreset(ctx);
+  const config = name ? preset(ctx, name) : null;
+  return config ? buildStructure(ctx, config, false) : null;
+}
+
+function workspaceGlobs(ctx: Context): string[] {
+  const ws = ctx.pkg?.workspaces;
+  const globs = Array.isArray(ws) ? ws : (ws?.packages ?? []);
+  const pnpm = join(ctx.root, 'pnpm-workspace.yaml');
+  if (existsSync(pnpm)) {
+    for (const m of readFileSync(pnpm, 'utf8').matchAll(/^\s*-\s*['"]?([^'"#\n]+?)['"]?\s*$/gm)) globs.push(m[1]);
+  }
+  return globs.filter((g) => !g.startsWith('!'));
+}
+
+// a workspace seen as a project of its own: its package.json, its files, its folders
+function subContext(ctx: Context, dir: string): Context {
+  const pkg = readJson<PackageJson>(join(ctx.root, dir, 'package.json'));
+  const files = ctx.files.filter((f) => f.startsWith(`${dir}/`)).map((f) => f.slice(dir.length + 1));
+  return { ...ctx, root: join(ctx.root, dir), pkg, frameworks: frameworksOf(pkg), files, cache: new Map() };
+}
+
+// "ui" in apps/web becomes "web/ui", and every path gets the apps/web/ prefix
+function scoped(s: Structure, dir: string): Structure {
+  const name = posix.basename(dir);
+  const rename = (layer: string) => `${name}/${layer}`;
+  const inner = (file: string) => (file.startsWith(`${dir}/`) ? file.slice(dir.length + 1) : null);
+  return {
+    ...s,
+    preset: `${name}: ${s.preset}`,
+    layers: s.layers.map(rename),
+    rules: s.rules.map((r): Rule => {
+      if ('kind' in r) return { ...r, in: r.in.map(rename) };
+      if ('from' in r) return { from: rename(r.from), deny: r.deny.map(rename) };
+      if ('slices' in r) return { slices: rename(r.slices) };
+      return { ...r, files: `${dir}/${r.files}` };
+    }),
+    layerOf: (file) => {
+      const f = inner(file);
+      const layer = f && s.layerOf(f);
+      return layer ? rename(layer) : null;
+    },
+    isRoute: (file) => {
+      const f = inner(file);
+      return f ? s.isRoute(f) : false;
+    },
+    baseOf: (layer) => `${dir}/${s.baseOf(layer.slice(name.length + 1))}`,
+  };
+}
+
+function merged(parts: Structure[]): Structure {
+  const owner = (layer: string) => parts.find((p) => p.layers.includes(layer));
+  return {
+    preset: parts.map((p) => p.preset).join(', '),
+    explicit: parts.some((p) => p.explicit),
+    config: {
+      unknownDirs: parts.some((p) => p.explicit && p.config.unknownDirs !== false),
+      ignoreDirs: parts.flatMap((p) => p.config.ignoreDirs ?? []),
+    },
+    layers: parts.flatMap((p) => p.layers),
+    rules: parts.flatMap((p) => p.rules),
+    layerOf: (file) => parts.map((p) => p.layerOf(file)).find(Boolean) ?? null,
+    isRoute: (file) => parts.some((p) => p.isRoute(file)),
+    baseOf: (layer) => owner(layer)?.baseOf(layer) ?? layer,
+  };
+}
+
+export function structure(ctx: Context): Structure | null {
+  const key = 'structure';
+  if (ctx.cache.has(key)) return ctx.cache.get(key) as Structure | null;
+
+  let result = single(ctx);
+  // a monorepo root rarely has components of its own; each app has its own stack and layout
+  if (!result && ctx.monorepo) {
+    const match = picomatch(workspaceGlobs(ctx));
+    const dirs = ctx.files
+      .filter((f) => f.endsWith('/package.json') && !f.includes('node_modules/'))
+      .map((f) => posix.dirname(f))
+      .filter((d) => match(d));
+    const parts = dirs.flatMap((dir) => {
+      const s = single(subContext(ctx, dir));
+      return s ? [scoped(s, dir)] : [];
+    });
+    if (parts.length) result = merged(parts);
   }
   ctx.cache.set(key, result);
   return result;
@@ -186,6 +264,8 @@ export function kindOf(ctx: Context, s: Structure, file: string): Kind | null {
   if (TEST_RE.test(file) || /\.(stories|story)\.[jt]sx?$/.test(file)) return null;
   if (s.isRoute(file)) return 'page';
   const info = fileInfo(ctx, file);
+  // a context module (GameProvider + useGame) is wiring, not UI: context/ or lib/ is a fine home for it
+  if (info.components.length && info.components.every((c) => /(Provider|Context)$/.test(c))) return null;
   if (info.components.length) return 'component';
   if (info.hooks.length) return 'hook';
   return null;

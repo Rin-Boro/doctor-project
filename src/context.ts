@@ -77,6 +77,11 @@ export function readJson<T = unknown>(file: string): T | null {
   }
 }
 
+export function frameworksOf(pkg: PackageJson | null): string[] {
+  const deps = allDeps(pkg);
+  return FRAMEWORKS.filter(([dep]) => dep in deps).map(([, name]) => name);
+}
+
 export function allDeps(pkg: PackageJson | null): Record<string, string> {
   return { ...pkg?.dependencies, ...pkg?.devDependencies };
 }
@@ -131,7 +136,7 @@ export async function createContext(root: string, opts: { quick?: boolean } = {}
     pm,
     lockfiles,
     typescript: 'typescript' in deps || files.some((f) => /(^|\/)tsconfig\.json$/.test(f) || /\.(m|c)?tsx?$/.test(f)),
-    frameworks: FRAMEWORKS.filter(([dep]) => dep in deps).map(([, name]) => name),
+    frameworks: frameworksOf(pkg),
     monorepo: Boolean(pkg?.workspaces) || existsSync(join(root, 'pnpm-workspace.yaml')) || existsSync(join(root, 'lerna.json')),
     git,
     files,
