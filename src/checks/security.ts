@@ -56,7 +56,9 @@ export function envUsage(ctx: Context): { vars: string[]; validatedInCode: boole
     const text = readText(ctx, file);
     for (const m of text.matchAll(ENV_RE)) {
       const name = m[1] ?? m[2];
-      if (!BUILTIN_ENV.has(name)) vars.add(name);
+      // process.env.X ?? 'default' is optional by design, nothing to validate
+      const optional = /^\s*(\?\?|\|\|)/.test(text.slice(m.index! + m[0].length, m.index! + m[0].length + 8));
+      if (!BUILTIN_ENV.has(name) && !optional && !/^XDG_/.test(name)) vars.add(name);
     }
     if (/\.(safe)?[pP]arse\(\s*(process\.env|import\.meta\.env)\s*\)/.test(text)) validatedInCode = true;
   }

@@ -40,6 +40,15 @@ describe('false positives', () => {
     expect(byId('dead-code').issues ?? []).toEqual([]);
   }, 60_000);
 
+  it('does not ask to validate env vars that have a default', async () => {
+    const root = fixture({
+      'package.json': { name: 'a', dependencies: { next: '15' } },
+      'src/a.ts': "export const port = process.env.API_PORT ?? '3000';\nexport const dir = process.env.XDG_CACHE_HOME;\n",
+    });
+    const [env] = await run(root, security.envValidation);
+    expect(env.status).toBe('skip');
+  });
+
   it('does not call a pnpm settings file a monorepo', async () => {
     const ctx = await createContext(
       fixture({ 'package.json': { name: 'a' }, 'pnpm-workspace.yaml': 'packages: []\nonlyBuiltDependencies:\n  - esbuild\n' }),
