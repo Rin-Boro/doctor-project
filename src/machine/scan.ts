@@ -246,7 +246,7 @@ export function ago(ms: number): string {
   return `${d}d ${h % 24}h`;
 }
 
-function analyze(snap: Snapshot): NodeApp[] {
+export function analyze(snap: Snapshot): NodeApp[] {
   const all = [...snap.procs.values()];
   const nodes = all.filter(isNode);
   const info = new Map(nodes.map((p) => [p.pid, identify(p)]));

@@ -130,6 +130,10 @@ cli
   .option('--yes', 'With --clean, stop abandoned processes without asking (needs --older-than)')
   .option('--older-than <age>', 'Only count processes older than this: 30m, 2h, 1d')
   .option('--no-modules', 'Skip the node_modules search')
+  .option('--no-caches', 'Skip measuring npm, pnpm, yarn and browser caches')
+  .option('--all-servers', 'List every listening port, not just dev servers')
+  .option('--watch', 'Live view: CPU, memory, heaviest programs, servers, and what to close')
+  .option('--interval <seconds>', 'How often --watch refreshes', { default: '3' })
   .option('--json', 'Print the result as JSON')
   .action((dir: string | undefined, opts) => machineCommand({ dir, ...opts }));
 

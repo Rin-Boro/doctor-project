@@ -1,6 +1,8 @@
 import { basename } from 'node:path';
 import pc from 'picocolors';
+import type { PackageCache } from '../machine/caches.js';
 import type { StaleProject } from '../machine/modules.js';
+import type { Server } from '../machine/servers.js';
 import { ago, bunch, type NodeApp } from '../machine/scan.js';
 import { bytes } from '../util.js';
 
@@ -21,7 +23,18 @@ export function since(ms: number): string {
   return `${Math.floor(days / 365)} years`;
 }
 
-export function renderMachine(apps: NodeApp[], now: number, modules: { root: string; stale: StaleProject[] } | null): string {
+export interface MachineExtras {
+  servers?: Server[];
+  allServers?: boolean;
+  caches?: PackageCache[] | null;
+}
+
+export function renderMachine(
+  apps: NodeApp[],
+  now: number,
+  modules: { root: string; stale: StaleProject[] } | null,
+  extras: MachineExtras = {},
+): string {
   const out: string[] = ['', `  ${pc.bold('🩺 RepoDoctor')}  machine`, ''];
   const total = apps.reduce((s, a) => s + a.rss, 0);
   const flagged = apps.filter((a) => a.reasons.length);
@@ -52,6 +65,36 @@ export function renderMachine(apps: NodeApp[], now: number, modules: { root: str
     out.push('');
   }
 
+  const list = extras.servers ?? [];
+  if (list.length) {
+    const shown = list.filter(
+      (s) => s.kind === 'dev' || (extras.allServers && s.kind === 'app') || (extras.allServers && s.kind === 'system'),
+    );
+    out.push(`  ${pc.bold('Servers')}  ${shown.length ? `${shown.length} listening` : pc.green('no dev servers running')}`);
+    const width = Math.max(0, ...shown.map((s) => Math.min(s.label.length, 44)));
+    for (const s of shown) {
+      const net = s.exposed ? pc.yellow('reachable from the network') : pc.dim('this computer only');
+      out.push(`    ${pc.cyan(`:${s.port}`.padEnd(7))} ${pad(cut(s.label, 44), width)}  ${pc.dim(`${s.process} ${s.pid}`)}  ${net}`);
+    }
+    if (!extras.allServers) {
+      const others = new Map<string, { ports: number; exposed: boolean }>();
+      for (const s of list.filter((x) => x.kind === 'app')) {
+        const o = others.get(s.label) ?? { ports: 0, exposed: false };
+        o.ports++;
+        o.exposed ||= s.exposed;
+        others.set(s.label, o);
+      }
+      const system = list.filter((s) => s.kind === 'system').length;
+      if (others.size || system) {
+        const names = [...others].map(([name, o]) => `${name}${o.ports > 1 ? ` ×${o.ports}` : ''}${o.exposed ? '*' : ''}`);
+        out.push(pc.dim(`    also listening: ${[...names, system ? `${system} system ports` : ''].filter(Boolean).join(', ')}`));
+        if ([...others.values()].some((o) => o.exposed)) out.push(pc.dim('    * reachable from the network. All of them: --all-servers'));
+        else out.push(pc.dim('    all of them: --all-servers'));
+      }
+    }
+    out.push('');
+  }
+
   if (modules) {
     const where = pc.dim(`in ${modules.root}, untouched for 30+ days`);
     if (!modules.stale.length) out.push(`  ${pc.bold('Forgotten node_modules')}  ${pc.green('none')} ${where}`, '');
@@ -66,12 +109,21 @@ export function renderMachine(apps: NodeApp[], now: number, modules: { root: str
     }
   }
 
+  if (extras.caches?.length) {
+    const size = extras.caches.reduce((s, c) => s + c.bytes, 0);
+    out.push(`  ${pc.bold('Package caches')}  ${bytes(size)} ${pc.dim('safe to clear, installs download again what they need')}`);
+    const width = Math.max(...extras.caches.map((c) => c.tool.length));
+    for (const c of extras.caches) out.push(`      ${pad(c.tool, width)}  ${bytes(c.bytes).padStart(8)}  ${pc.cyan(`$ ${c.command}`)}`);
+    out.push('');
+  }
+
   const ram = flagged.reduce((s, a) => s + a.rss, 0);
   const disk = modules?.stale.reduce((s, p) => s + p.bytes, 0) ?? 0;
   if (flagged.length || disk) {
     const parts = [ram && `${bytes(ram)} of RAM`, disk && `${bytes(disk)} of disk`].filter(Boolean);
     out.push(`  Can free ${pc.bold(parts.join(' and '))}`);
     out.push(`    ${pc.cyan('$ npx repodoctor machine --clean')}`, '');
+    out.push(pc.dim('  Live view with CPU, memory and what to close: npx repodoctor machine --watch'), '');
   } else {
     out.push(`  ${pc.green('Nothing abandoned. Nice.')}`, '');
   }

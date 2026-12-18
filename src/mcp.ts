@@ -9,6 +9,7 @@ import { diagnose, type Report } from './doctor.js';
 import { notUndoable } from './fix/command.js';
 import { planFixes } from './fix/fixers.js';
 import { ago, bunch, scanMachine } from './machine/scan.js';
+import { servers } from './machine/servers.js';
 import { stopApps } from './machine/stop.js';
 import { structure } from './structure/model.js';
 import { bytes } from './util.js';
@@ -146,9 +147,9 @@ export function createServer(version: string): McpServer {
   server.registerTool(
     'machine',
     {
-      title: 'Abandoned node processes',
+      title: 'Node processes and servers',
       description:
-        'Node processes on this computer that look abandoned (parent gone, started twice, running for days): dev servers, watchers, test runners left behind. Shows pid, memory and ports. Check it when a port is taken or after starting servers.',
+        'Node processes on this computer that look abandoned (parent gone, started twice, running for days): dev servers, watchers, test runners left behind, with pid, memory and ports. Also every dev server and database listening on a port and what holds it. Check it when a port is taken or after starting servers.',
       inputSchema: {},
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
@@ -167,6 +168,9 @@ export function createServer(version: string): McpServer {
           abandoned: b.first.reasons.length ? b.first.reasons : undefined,
           protected: b.first.protected || undefined,
         })),
+        servers: servers(snapshot, apps)
+          .filter((x) => x.kind === 'dev')
+          .map((x) => ({ port: x.port, what: x.label, pid: x.pid, process: x.process, network: x.exposed || undefined })),
       });
     }),
   );

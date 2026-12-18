@@ -16,9 +16,17 @@ export interface Proc {
   cwd?: string;
 }
 
+export interface Listener {
+  pid: number;
+  port: number;
+  // 127.0.0.1 and ::1 are only reachable from this computer; 0.0.0.0, :: and * from the network too
+  address: string;
+}
+
 export interface Snapshot {
   procs: Map<number, Proc>;
   ports: Map<number, number[]>;
+  listeners: Listener[];
   taken: number;
 }
 
@@ -34,21 +42,17 @@ const WIN_SCRIPT = `
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 $ErrorActionPreference = 'SilentlyContinue'
 Get-CimInstance Win32_Process | ForEach-Object {
-  $o = @{ p = $_.ProcessId; pp = $_.ParentProcessId; n = $_.Name; m = $_.WorkingSetSize; t = 0 }
+  $o = @{ p = $_.ProcessId; pp = $_.ParentProcessId; n = $_.Name; m = $_.WorkingSetSize; t = 0; u = ($_.KernelModeTime + $_.UserModeTime) / 1e7 }
   if ($_.CreationDate) { $o.t = ([DateTimeOffset]$_.CreationDate).ToUnixTimeMilliseconds() }
-  if ($_.Name -match '^(node|bun|deno)\\.exe$') { $o.c = $_.CommandLine; $o.u = ($_.KernelModeTime + $_.UserModeTime) / 1e7 }
+  if ($_.Name -match '^(node|bun|deno)\\.exe$') { $o.c = $_.CommandLine }
   $o
 } | ConvertTo-Json -Compress
 `;
 
-async function windowsProcs(): Promise<Proc[]> {
-  const encoded = Buffer.from(WIN_SCRIPT, 'utf16le').toString('base64');
-  const res = await run('powershell.exe', ['-NoProfile', '-NonInteractive', '-EncodedCommand', encoded], {
-    cwd: process.cwd(),
-    timeout: 30_000,
-  });
-  if (res.code !== 0 || !res.stdout.trim()) throw new Error(`could not list processes: ${res.stderr.trim().split('\n')[0] ?? ''}`);
-  const rows = JSON.parse(res.stdout);
+export const WIN_PROCS = WIN_SCRIPT;
+
+export function parseWindowsProcs(json: string): Proc[] {
+  const rows = JSON.parse(json);
   return (Array.isArray(rows) ? rows : [rows]).map((r: any) => ({
     pid: r.p,
     ppid: r.pp,
@@ -58,6 +62,16 @@ async function windowsProcs(): Promise<Proc[]> {
     cpu: r.u,
     cmd: r.c ?? undefined,
   }));
+}
+
+async function windowsProcs(): Promise<Proc[]> {
+  const encoded = Buffer.from(WIN_SCRIPT, 'utf16le').toString('base64');
+  const res = await run('powershell.exe', ['-NoProfile', '-NonInteractive', '-EncodedCommand', encoded], {
+    cwd: process.cwd(),
+    timeout: 30_000,
+  });
+  if (res.code !== 0 || !res.stdout.trim()) throw new Error(`could not list processes: ${res.stderr.trim().split('\n')[0] ?? ''}`);
+  return parseWindowsProcs(res.stdout);
 }
 
 // [dd-][hh:]mm:ss[.cc], same format for etime and time on mac and linux
@@ -124,40 +138,56 @@ async function addCwd(procs: Proc[]) {
   }
 }
 
-function addPort(ports: Map<number, number[]>, pid: number, port: number) {
+function add(out: Listener[], pid: number, port: number, address: string) {
   if (!pid || !port) return;
-  const list = ports.get(pid) ?? [];
-  if (!list.includes(port)) list.push(port);
-  ports.set(pid, list);
+  if (!out.some((l) => l.pid === pid && l.port === port && l.address === address)) out.push({ pid, port, address });
 }
 
-async function windowsPorts(): Promise<Map<number, number[]>> {
+// the state column is localized, but a listening socket always has a zero foreign address
+export function parseNetstat(text: string): Listener[] {
+  const out: Listener[] = [];
+  for (const line of text.split('\n')) {
+    const m = line.trim().match(/^TCP\s+(\S*):(\d+)\s+(?:0\.0\.0\.0|\[::\]):0\s+\S+\s+(\d+)$/);
+    if (m) add(out, Number(m[3]), Number(m[2]), m[1].replace(/^\[|\]$/g, ''));
+  }
+  return out;
+}
+
+async function windowsPorts(): Promise<Listener[]> {
   const res = await run('netstat', ['-ano', '-p', 'TCP'], { cwd: process.cwd(), timeout: 10_000 });
   const res6 = await run('netstat', ['-ano', '-p', 'TCPv6'], { cwd: process.cwd(), timeout: 10_000 });
-  const ports = new Map<number, number[]>();
-  // the state column is localized, but a listening socket always has a zero foreign address
-  for (const line of `${res.stdout}\n${res6.stdout}`.split('\n')) {
-    const m = line.trim().match(/^TCP\s+\S*:(\d+)\s+(?:0\.0\.0\.0|\[::\]):0\s+\S+\s+(\d+)$/);
-    if (m) addPort(ports, Number(m[2]), Number(m[1]));
-  }
-  return ports;
+  return parseNetstat(`${res.stdout}\n${res6.stdout}`);
 }
 
-async function unixPorts(): Promise<Map<number, number[]>> {
-  const ports = new Map<number, number[]>();
+async function unixPorts(): Promise<Listener[]> {
+  const out: Listener[] = [];
   const lsof = await run('lsof', ['-nP', '-iTCP', '-sTCP:LISTEN', '-Fpn'], { cwd: process.cwd(), timeout: 15_000 });
   if (lsof.code === 0 || lsof.stdout) {
     let pid = 0;
     for (const line of lsof.stdout.split('\n')) {
       if (line.startsWith('p')) pid = Number(line.slice(1));
-      else if (line.startsWith('n')) addPort(ports, pid, Number(line.match(/:(\d+)$/)?.[1]));
+      else if (line.startsWith('n')) {
+        const m = line.slice(1).match(/^(.*):(\d+)$/);
+        if (m) add(out, pid, Number(m[2]), m[1].replace(/^\[|\]$/g, ''));
+      }
     }
-    return ports;
+    return out;
   }
   const ss = await run('ss', ['-ltnpH'], { cwd: process.cwd(), timeout: 10_000 });
   for (const line of ss.stdout.split('\n')) {
-    const port = Number(line.split(/\s+/)[3]?.match(/:(\d+)$/)?.[1]);
-    for (const m of line.matchAll(/pid=(\d+)/g)) addPort(ports, Number(m[1]), port);
+    const m = line.split(/\s+/)[3]?.match(/^(.*):(\d+)$/);
+    if (!m) continue;
+    for (const p of line.matchAll(/pid=(\d+)/g)) add(out, Number(p[1]), Number(m[2]), m[1].replace(/^\[|\]$|%.*$/g, ''));
+  }
+  return out;
+}
+
+export function portsByPid(listeners: Listener[]): Map<number, number[]> {
+  const ports = new Map<number, number[]>();
+  for (const l of listeners) {
+    const list = ports.get(l.pid) ?? [];
+    if (!list.includes(l.port)) list.push(l.port);
+    ports.set(l.pid, list);
   }
   return ports;
 }
@@ -190,10 +220,13 @@ export function treeOf(snap: Snapshot, root: Proc): Proc[] {
 // light: just the process list, for polling
 export async function snapshot(opts: { light?: boolean } = {}): Promise<Snapshot> {
   const win = process.platform === 'win32';
-  const empty = new Map<number, number[]>();
-  const [procs, ports] = await Promise.all([
+  const [procs, listeners] = await Promise.all([
     win ? windowsProcs() : unixProcs(Boolean(opts.light)),
-    opts.light ? empty : (win ? windowsPorts() : unixPorts()).catch(() => empty),
+    opts.light ? [] : (win ? windowsPorts() : unixPorts()).catch(() => [] as Listener[]),
   ]);
-  return { procs: new Map(procs.map((p) => [p.pid, p])), ports, taken: Date.now() };
+  return makeSnapshot(procs, listeners);
+}
+
+export function makeSnapshot(procs: Proc[], listeners: Listener[], taken = Date.now()): Snapshot {
+  return { procs: new Map(procs.map((p) => [p.pid, p])), ports: portsByPid(listeners), listeners, taken };
 }

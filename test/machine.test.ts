@@ -101,3 +101,30 @@ describe('forgotten node_modules', () => {
     expect(stale[0].dirs).toHaveLength(2);
   });
 });
+
+describe('servers', () => {
+  it('reads listening sockets with their address and tells dev servers from other programs', async () => {
+    const { parseNetstat, makeSnapshot } = await import('../src/machine/snapshot.js');
+    const { servers } = await import('../src/machine/servers.js');
+    const listeners = parseNetstat(
+      [
+        '  TCP    0.0.0.0:3000           0.0.0.0:0              LISTENING       100',
+        '  TCP    127.0.0.1:5432         0.0.0.0:0              ABHÖREN         200',
+        '  TCP    0.0.0.0:27036          0.0.0.0:0              LISTENING       300',
+        '  TCP    0.0.0.0:445            0.0.0.0:0              LISTENING       4',
+        '  TCP    [::1]:3000             [::]:0                 LISTENING       100',
+        '  TCP    127.0.0.1:3000         127.0.0.1:51000        ESTABLISHED     100',
+      ].join('\n'),
+    );
+    expect(listeners).toHaveLength(5);
+    const now = Date.now();
+    const proc = (pid: number, name: string) => ({ pid, ppid: 1, name, started: now - 60_000, rss: 1e8 });
+    const snap = makeSnapshot([proc(100, 'node.exe'), proc(200, 'postgres.exe'), proc(300, 'steam.exe'), proc(4, 'System')], listeners);
+    const list = servers(snap, []);
+    const by = (port: number) => list.find((s) => s.port === port)!;
+    expect(by(3000)).toMatchObject({ kind: 'dev', exposed: true, addresses: ['0.0.0.0', '::1'] });
+    expect(by(5432)).toMatchObject({ kind: 'dev', label: 'PostgreSQL', exposed: false });
+    expect(by(27036)).toMatchObject({ kind: 'app', label: 'Steam' });
+    expect(by(445).kind).toBe('system');
+  });
+});

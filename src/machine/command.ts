@@ -4,8 +4,10 @@ import * as p from '@clack/prompts';
 import pc from 'picocolors';
 import { renderMachine, since } from '../reporters/machine.js';
 import { bytes, plural } from '../util.js';
+import { packageCaches } from './caches.js';
 import { removeRegenerable, staleProjects } from './modules.js';
 import { ago, bunch, scanMachine, type NodeApp } from './scan.js';
+import { servers } from './servers.js';
 import { stopApps } from './stop.js';
 
 export interface MachineOptions {
@@ -15,6 +17,10 @@ export interface MachineOptions {
   olderThan?: string;
   modules?: boolean;
   json?: boolean;
+  watch?: boolean;
+  interval?: string;
+  caches?: boolean;
+  allServers?: boolean;
 }
 
 export function parseAge(text: string): number | null {
@@ -44,20 +50,29 @@ export async function machineCommand(opts: MachineOptions) {
     fail('--clean asks what to stop; without a terminal use --clean --yes --older-than 2h');
 
   const root = modulesRoot(opts.dir);
-  const [scan, stale] = await Promise.all([
+  if (opts.watch) {
+    const seconds = Number(opts.interval ?? 3);
+    if (!(seconds >= 1)) fail('--interval is in seconds, 1 or more');
+    const { watchMachine } = await import('./watch.js');
+    return watchMachine({ intervalMs: seconds * 1000, modulesRoot: root });
+  }
+  const [scan, stale, caches] = await Promise.all([
     scanMachine().catch((err: Error) => fail(`Couldn't read the process list: ${err.message}`)),
     opts.modules === false ? null : staleProjects(root),
+    opts.caches === false ? null : packageCaches(),
   ]);
   const { apps, snapshot } = scan;
+  const listening = servers(snapshot, apps);
   const now = snapshot.taken;
   // with --older-than, younger processes don't count as abandoned
   for (const app of apps) if (now - app.started < minAge!) app.reasons = [];
 
   if (opts.json && !opts.clean) {
-    process.stdout.write(`${JSON.stringify({ processes: apps, modules: stale && { root, stale } }, null, 2)}\n`);
+    const plain = listening.map(({ node, ...s }) => ({ ...s, app: node?.pid }));
+    process.stdout.write(`${JSON.stringify({ processes: apps, servers: plain, modules: stale && { root, stale }, caches }, null, 2)}\n`);
     return;
   }
-  console.log(renderMachine(apps, now, stale && { root, stale }));
+  console.log(renderMachine(apps, now, stale && { root, stale }, { servers: listening, caches, allServers: opts.allServers }));
   if (!opts.clean) return;
 
   if (opts.yes) {

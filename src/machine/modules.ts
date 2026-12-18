@@ -67,7 +67,7 @@ async function regenerable(dir: string, depth: number, out: string[]) {
   }
 }
 
-async function sizeOf(dir: string): Promise<number> {
+export async function sizeOf(dir: string): Promise<number> {
   let bytes = 0;
   const walk = async (d: string): Promise<void> => {
     const entries = await readdir(d, { withFileTypes: true }).catch(() => []);
