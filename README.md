@@ -48,6 +48,7 @@ Each recommendation shows how many points it brings back, and they're sorted so 
 - unused files and exports
 - duplicated code
 - environment variables used without validation, missing `.env.example`
+- known vulnerabilities in dependencies (`npm audit`, `pnpm audit`, `yarn audit`), split into production and dev-only; critical or high in production is an error
 - lockfile: missing, uncommitted, or several package managers at once; pinned Node version
 - tests: runner, test files, `test` script
 - project structure: components in the wrong folder, imports going the wrong way between layers, file naming, stray folders like `utils2` (see below)
@@ -240,7 +241,7 @@ repodoctor init [dir]     infer structure rules (--print to preview, --force to 
 repodoctor machine [dir]  abandoned node processes and forgotten node_modules (--clean, --json)
 repodoctor mcp            MCP server over stdio, for coding agents
 
-  --quick          skip slow checks (outdated dependencies hit the registry)
+  --quick          skip slow checks (outdated dependencies and the audit hit the registry)
   -v, --verbose    list every issue, not just the summary
   --all            show all recommendations, not the top 5
   --json           machine-readable report
@@ -273,7 +274,7 @@ Some findings are fine for your project: generated code, a vendored library, a d
 
 `ignore` leaves files out of every check. Under `checks`, `"off"` drops a check from the score, and `ignore` hides its issues in matching files; the check's score goes up by their share. Check ids:
 
-- project: `typescript`, `lint`, `formatter`, `deps-installed`, `deps-outdated`, `deps-unused`, `circular`, `dead-code`, `duplicates`, `structure-placement`, `structure-boundaries`, `structure-naming`, `structure-drift`, `unlinked-pages`, `env-validation`, `lockfile`, `tests`, `heavy-deps`, `dev-in-deps`, `bundle`, `big-files`, `assets`, `render-loops`, `queries-in-loops`, `pagination`, `build-time`, `test-time`, `dev-server`
+- project: `typescript`, `lint`, `formatter`, `deps-installed`, `deps-outdated`, `deps-unused`, `circular`, `dead-code`, `duplicates`, `structure-placement`, `structure-boundaries`, `structure-naming`, `structure-drift`, `unlinked-pages`, `env-validation`, `vulnerabilities`, `lockfile`, `tests`, `heavy-deps`, `dev-in-deps`, `bundle`, `big-files`, `assets`, `render-loops`, `queries-in-loops`, `pagination`, `build-time`, `test-time`, `dev-server`
 - repo: `git`, `gitignore`, `secrets`, `committed-env`, `large-files`, `readme`, `license`, `ci`
 - machine: `processes`, `memory`, `ports`
 

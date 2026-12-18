@@ -1,5 +1,6 @@
 import { basename } from 'node:path';
 import { performance } from 'node:perf_hooks';
+import * as auditChecks from './checks/audit.js';
 import * as code from './checks/code.js';
 import * as deps from './checks/dependencies.js';
 import * as measure from './checks/measure.js';
@@ -32,6 +33,7 @@ export const CHECKS: Check[] = [
   code.unlinkedPages,
   security.envValidation,
   security.lockfile,
+  auditChecks.vulnerabilities,
   quality.tests,
   perf.heavyDeps,
   perf.devInDeps,
