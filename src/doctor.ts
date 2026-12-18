@@ -8,6 +8,7 @@ import * as deps from './checks/dependencies.js';
 import * as hygiene from './checks/hygiene.js';
 import * as measure from './checks/measure.js';
 import * as next from './checks/next.js';
+import * as nodeChecks from './checks/node.js';
 import * as perf from './checks/performance.js';
 import * as prisma from './checks/prisma.js';
 import * as quality from './checks/quality.js';
@@ -31,6 +32,7 @@ export const CHECKS: Check[] = [
   deprecated.deprecatedDeps,
   apis.deprecatedApis,
   apis.legacyApis,
+  nodeChecks.nodeVersion,
   deps.unused,
   structure.circular,
   structure.deadCode,

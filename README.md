@@ -47,6 +47,7 @@ Each recommendation shows how many points it brings back, and they're sorted so 
 - deprecated dependencies: packages nobody maintains anymore (with what people move to), versions deprecated for a security hole (with the closest fixed one in the same major), `@types/*` for libraries that ship their own types
 - deprecated APIs in your code: anything a library (or your own code) marks `@deprecated`, found through the TypeScript checker the way your editor strikes it through, with the reason from the docs (`<Button onClick>` in HeroUI, `React.MutableRefObject`, `url.parse`); skipped with `--quick`
 - framework APIs that were removed or are silently ignored: `defaultProps` and `propTypes` on function components in React 19, `ReactDOM.render`, `next/router` and `getServerSideProps` in the app router, `next/legacy/image`, `Link legacyBehavior`, `new Buffer()`
+- Node versions past end of life (or ending within half a year) pinned in `.nvmrc`, `.node-version`, `.tool-versions`, Dockerfiles, CI, Volta or an exact `engines`; dates follow Node's release schedule, so nothing goes stale
 - circular imports (type-only imports are ignored, they can't cycle at runtime)
 - unused files and exports
 - duplicated code
@@ -317,7 +318,7 @@ Some findings are fine for your project: generated code, a vendored library, a d
 
 `ignore` leaves files out of every check. Under `checks`, `"off"` drops a check from the score, and `ignore` hides its issues in matching files; the check's score goes up by their share. Check ids:
 
-- project: `typescript`, `lint`, `formatter`, `deps-installed`, `deps-outdated`, `deps-deprecated`, `deprecated-apis`, `legacy-apis`, `deps-unused`, `circular`, `dead-code`, `duplicates`, `structure-placement`, `structure-boundaries`, `structure-naming`, `structure-drift`, `unlinked-pages`, `leftovers`, `async-errors`, `env-validation`, `env-example`, `vulnerabilities`, `lockfile`, `tests`, `heavy-deps`, `dev-in-deps`, `bundle`, `big-files`, `assets`, `render-loops`, `queries-in-loops`, `pagination`, `prisma-indexes`, `nextjs`, `build-time`, `test-time`, `dev-server`
+- project: `typescript`, `lint`, `formatter`, `deps-installed`, `deps-outdated`, `deps-deprecated`, `deprecated-apis`, `legacy-apis`, `node-eol`, `deps-unused`, `circular`, `dead-code`, `duplicates`, `structure-placement`, `structure-boundaries`, `structure-naming`, `structure-drift`, `unlinked-pages`, `leftovers`, `async-errors`, `env-validation`, `env-example`, `vulnerabilities`, `lockfile`, `tests`, `heavy-deps`, `dev-in-deps`, `bundle`, `big-files`, `assets`, `render-loops`, `queries-in-loops`, `pagination`, `prisma-indexes`, `nextjs`, `build-time`, `test-time`, `dev-server`
 - repo: `git`, `gitignore`, `secrets`, `history-secrets`, `committed-env`, `large-files`, `readme`, `license`, `ci`, `merged-branches`, `dependency-updates`
 - machine: `processes`, `memory`, `ports`
 
