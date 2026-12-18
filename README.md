@@ -213,7 +213,7 @@ npx repodoctor notify            # keep it running in a terminal tab
 npx repodoctor notify --test     # check that notifications show up
 ```
 
-Looks every minute (`--interval 30` to change it) and shows a system notification when a node process gets abandoned, one node process grows past 4 GB, or free memory drops under 8% (at most once every half an hour). Processes that were already abandoned when it started are only listed in the terminal. Windows toasts, macOS Notification Center and `notify-send` on Linux; nothing to install.
+Looks every minute (`--interval 30` to change it) and shows a system notification when a node process gets abandoned, one node process grows past 4 GB, or free memory drops under 8% (at most once every half an hour). Processes that were already abandoned when it started are only listed in the terminal. Once a day it also checks the projects in the folder (`notify ~/projects`, or next to the current one) and tells you about new critical or high vulnerabilities that reach production and newly deprecated packages; the first check sums up what's already there, later ones only what's new. What it has seen is kept in `~/.repodoctor/notify.json`. `--no-deps` turns this off. Windows toasts, macOS Notification Center and `notify-send` on Linux; nothing to install.
 
 ### Cleaning up after agent sessions
 

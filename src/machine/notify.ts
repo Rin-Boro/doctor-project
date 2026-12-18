@@ -1,6 +1,7 @@
 import { execFile } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { totalmem } from 'node:os';
-import { basename } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import pc from 'picocolors';
 import { bytes, list, plural } from '../util.js';
 import { freeMemory, LOW_MEMORY } from './load.js';
@@ -89,7 +90,7 @@ export function alertsFor(input: { apps: NodeApp[]; free: number; total: number;
   return out;
 }
 
-export async function notifyCommand(opts: { interval?: string; test?: boolean }) {
+export async function notifyCommand(opts: { interval?: string; test?: boolean; deps?: boolean; dir?: string }) {
   if (opts.test) {
     await sendNotification('RepoDoctor', 'Notifications work. This is how an alert will look.').catch((err: Error) => {
       console.error(`Couldn't show a notification: ${err.message.split('\n')[0]}`);
@@ -124,4 +125,21 @@ export async function notifyCommand(opts: { interval?: string; test?: boolean })
   };
   await tick();
   setInterval(() => void tick(), seconds * 1000);
+
+  if (opts.deps === false) return;
+  const root = opts.dir ? resolve(opts.dir) : existsSync(join(process.cwd(), 'package.json')) ? dirname(process.cwd()) : process.cwd();
+  console.log(pc.dim(`  Projects in ${root} get checked for vulnerabilities and deprecated packages once a day.\n`));
+  const { checkProjects } = await import('./projects-watch.js');
+  let running = false;
+  const daily = async () => {
+    if (running) return;
+    running = true;
+    await checkProjects(root, sendNotification, (line) => console.log(`  ${pc.dim(new Date().toTimeString().slice(0, 5))}  ${line}`)).catch(
+      () => {},
+    );
+    running = false;
+  };
+  // a minute in, so starting it at login doesn't compete with everything else starting
+  setTimeout(() => void daily(), 60_000);
+  setInterval(() => void daily(), 60 * 60_000);
 }

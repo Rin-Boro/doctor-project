@@ -147,12 +147,16 @@ cli
   });
 
 cli
-  .command('notify', 'Stay in the background and show a notification when node processes get abandoned or memory runs low')
+  .command(
+    'notify [dir]',
+    'Stay in the background: notifications about abandoned node processes, low memory, and new vulnerabilities or deprecations in the projects in dir',
+  )
+  .option('--no-deps', 'only processes and memory, no daily project checks')
   .option('--interval <seconds>', 'how often to look', { default: '60' })
   .option('--test', 'show one notification and exit')
-  .action(async (opts) => {
+  .action(async (dir: string | undefined, opts) => {
     const { notifyCommand } = await import('./machine/notify.js');
-    await notifyCommand(opts);
+    await notifyCommand({ ...opts, dir });
   });
 
 cli.command('mcp', 'Run as an MCP server over stdio, for coding agents').action(() => serve(version));
