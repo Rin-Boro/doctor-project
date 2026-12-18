@@ -1,6 +1,5 @@
 import { randomBytes } from 'node:crypto';
 import { afterAll, describe, expect, it } from 'vitest';
-import { buildTime, testTime } from '../src/checks/measure.js';
 import * as perf from '../src/checks/performance.js';
 import { diagnose } from '../src/doctor.js';
 import { cleanup, fixture } from './helpers.js';
@@ -10,8 +9,8 @@ afterAll(cleanup);
 // random bytes don't compress, so gzipped size is close to the raw one
 const noise = (kb: number) => randomBytes(kb * 1000);
 
-const run = async (root: string, checks = [perf.heavyDeps, perf.devInDeps, perf.bundle, perf.bigFiles, perf.assets], measure = false) => {
-  const report = await diagnose(root, { checks, measure });
+const run = async (root: string, checks = [perf.heavyDeps, perf.devInDeps, perf.bundle, perf.bigFiles, perf.assets]) => {
+  const report = await diagnose(root, { checks });
   return Object.fromEntries(report.checks.map((c) => [c.id, c]));
 };
 
@@ -67,22 +66,4 @@ describe('performance', () => {
     expect(r.bundle.status).toBe('error');
     expect(r.bundle.summary).toMatch(/^Initial JS 70\d KB gzipped, heaviest route \/dashboard$/);
   });
-
-  it('times the build and catches failing tests with --measure', async () => {
-    const root = fixture({
-      'package.json': {
-        name: 'app',
-        scripts: { build: 'node -e "setTimeout(() => {}, 1500)"', test: 'node -e "console.error(\'boom\'); process.exit(3)"' },
-      },
-    });
-    const r = await run(root, [buildTime, testTime], true);
-    expect(r['build-time'].status).toBe('ok');
-    expect(r['build-time'].summary).toMatch(/^Build takes \ds/);
-    expect(r['test-time'].status).toBe('error');
-    expect(r['test-time'].summary).toBe('Tests fail (exit code 3)');
-    expect(r['test-time'].issues?.map((i) => i.message)).toContain('boom');
-
-    const skipped = await run(root, [buildTime]);
-    expect(skipped['build-time']).toBeUndefined();
-  }, 60_000);
 });

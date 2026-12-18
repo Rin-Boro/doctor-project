@@ -5,7 +5,7 @@ import pc from 'picocolors';
 import { renderMachine, since } from '../reporters/machine.js';
 import { bytes, plural } from '../util.js';
 import { removeRegenerable, staleProjects } from './modules.js';
-import { ago, scanMachine, type NodeApp } from './scan.js';
+import { ago, bunch, scanMachine, type NodeApp } from './scan.js';
 import { stopApps } from './stop.js';
 
 export interface MachineOptions {
@@ -68,23 +68,23 @@ export async function machineCommand(opts: MachineOptions) {
     return;
   }
 
-  const candidates = apps.filter((a) => !a.protected);
+  const candidates = bunch(apps.filter((a) => !a.protected));
   if (!candidates.length && !stale?.length) return;
 
   let chosenApps: NodeApp[] = [];
   if (candidates.length) {
     const picked = await p.multiselect({
       message: 'Stop these node processes? (space to toggle)',
-      options: candidates.map((a) => ({
-        value: a.pid,
-        label: `${a.label}${a.project ? pc.dim(` ${basename(a.project)}`) : ''}  ${ago(now - a.started)}  ${bytes(a.rss)}`,
-        hint: a.reasons.join(', ') || (a.ports.length ? `:${a.ports.join(', :')}` : undefined),
+      options: candidates.map((b, i) => ({
+        value: i,
+        label: `${b.first.label}${b.apps.length > 1 ? ` ×${b.apps.length}` : ''}${b.first.project ? pc.dim(` ${basename(b.first.project)}`) : ''}  ${ago(now - b.started)}  ${bytes(b.rss)}`,
+        hint: b.first.reasons.join(', ') || (b.first.ports.length ? `:${b.first.ports.join(', :')}` : undefined),
       })),
-      initialValues: candidates.filter((a) => a.reasons.length).map((a) => a.pid),
+      initialValues: candidates.flatMap((b, i) => (b.first.reasons.length ? [i] : [])),
       required: false,
     });
     if (p.isCancel(picked)) return p.cancel('Nothing changed.');
-    chosenApps = candidates.filter((a) => picked.includes(a.pid));
+    chosenApps = candidates.filter((_, i) => picked.includes(i)).flatMap((b) => b.apps);
   }
 
   let chosenDirs = stale ?? [];

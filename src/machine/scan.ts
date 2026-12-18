@@ -121,7 +121,9 @@ function hasPkg(dir: string): boolean {
 
 function findProject(from: string): string | undefined {
   const home = norm(homedir());
-  let dir = from;
+  // build output has its own package.json files (next writes one into .next)
+  const cut = from.search(/\/(\.next|\.nuxt|\.svelte-kit|\.output|\.turbo|node_modules)(\/|$)/);
+  let dir = cut > 0 ? from.slice(0, cut) : from;
   for (let i = 0; i < 8; i++) {
     if (dir === home || /^([a-z]:)?\/?$/i.test(dir)) return undefined;
     if (hasPkg(dir) && !dir.includes('/_npx/')) return dir;
@@ -310,6 +312,29 @@ function analyze(snap: Snapshot): NodeApp[] {
   }
 
   return apps.sort((a, b) => Number(b.reasons.length > 0) - Number(a.reasons.length > 0) || b.rss - a.rss);
+}
+
+export interface Bunch {
+  apps: NodeApp[];
+  first: NodeApp;
+  rss: number;
+  started: number;
+}
+
+// a crashed dev server can leave hundreds of identical workers behind; show them as one line
+export function bunch(apps: NodeApp[]): Bunch[] {
+  const groups = new Map<string, NodeApp[]>();
+  for (const app of apps) {
+    const reasons = app.reasons.map((r) => r.replace(/\d+\w*/g, '')).join();
+    const key = [app.label, app.project, app.kind, app.ports.join(), app.protected, reasons].join('\n');
+    groups.set(key, [...(groups.get(key) ?? []), app]);
+  }
+  return [...groups.values()].map((list) => ({
+    apps: list,
+    first: list[0],
+    rss: list.reduce((s, a) => s + a.rss, 0),
+    started: Math.min(...list.map((a) => a.started)),
+  }));
 }
 
 export async function scanMachine(): Promise<MachineScan> {

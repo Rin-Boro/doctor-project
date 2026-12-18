@@ -1,5 +1,7 @@
 import pc from 'picocolors';
+import type { Diff } from '../diff.js';
 import type { Report } from '../doctor.js';
+import type { Trend } from '../history.js';
 import type { CheckOutcome, Level } from '../types.js';
 
 const LEVEL_NAMES: Record<Level, string> = { project: 'Project', repo: 'Repository', machine: 'Machine' };
@@ -41,7 +43,11 @@ function line(o: CheckOutcome, verbose: boolean): string[] {
   return out;
 }
 
-export function renderTerminal(report: Report, opts: { verbose?: boolean; top?: number } = {}): string {
+function change(d: number): string {
+  return d > 0 ? pc.green(`↑ ${d}`) : d < 0 ? pc.red(`↓ ${-d}`) : pc.dim('no change');
+}
+
+export function renderTerminal(report: Report, opts: { verbose?: boolean; top?: number; trend?: Trend | null } = {}): string {
   const verbose = Boolean(opts.verbose);
   const top = opts.top ?? 5;
   const out: string[] = [''];
@@ -49,7 +55,8 @@ export function renderTerminal(report: Report, opts: { verbose?: boolean; top?: 
   const stack = report.stack.length ? pc.dim(` (${report.stack.join(', ')})`) : '';
   out.push(`  ${pc.bold('🩺 RepoDoctor')}  ${report.name}${stack}`, '');
   for (const note of report.notes) out.push(pc.dim(`  ${note}`), '');
-  out.push(`  ${pc.bold('Health')}  ${colorFor(report.score)(pc.bold(`${report.score}/100`))}  ${bar(report.score)}`, '');
+  const trend = opts.trend ? `  ${change(opts.trend.delta)} ${pc.dim(`since ${opts.trend.since}`)}` : '';
+  out.push(`  ${pc.bold('Health')}  ${colorFor(report.score)(pc.bold(`${report.score}/100`))}  ${bar(report.score)}${trend}`, '');
 
   for (const level of Object.keys(LEVEL_NAMES) as Level[]) {
     const score = report.levels[level];
@@ -76,5 +83,36 @@ export function renderTerminal(report: Report, opts: { verbose?: boolean; top?: 
     out.push(`  ${pc.green('Nothing to fix. Nice.')}`);
   }
   out.push(pc.dim(`  checked in ${(report.ms / 1000).toFixed(1)}s`), '');
+  return out.join('\n');
+}
+
+export function renderDiff(d: Diff): string {
+  const out: string[] = ['', `  ${pc.bold('🩺 RepoDoctor')}  ${d.after.name} ${pc.dim(`compared with ${d.base}`)}`, ''];
+  out.push(`  ${pc.bold('Health')}  ${d.before.score} → ${colorFor(d.after.score)(pc.bold(String(d.after.score)))}  ${change(d.delta)}`);
+  for (const level of Object.keys(LEVEL_NAMES) as Level[]) {
+    const a = d.before.levels[level];
+    const b = d.after.levels[level];
+    if (a == null || b == null) continue;
+    out.push(`  ${LEVEL_NAMES[level].padEnd(10)}  ${a} → ${b}  ${b !== a ? change(b - a) : ''}`);
+  }
+  out.push('');
+  if (d.worse.length) {
+    out.push(`  ${pc.bold('Got worse')}`);
+    for (const c of d.worse) out.push(`    ${icon(c.after)} ${c.after.summary} ${pc.dim(`(was: ${c.before.summary})`)}`);
+    out.push('');
+  }
+  if (d.added.length) {
+    out.push(`  ${pc.bold(`New issues (${d.added.length})`)}`);
+    for (const i of d.added.slice(0, MAX_ISSUES)) out.push(`    ${pc.red('+')} ${i.file ? `${i.file}  ` : ''}${i.message}`);
+    if (d.added.length > MAX_ISSUES) out.push(pc.dim(`    … and ${d.added.length - MAX_ISSUES} more (--json for all)`));
+    out.push('');
+  }
+  if (d.better.length || d.fixed.length) {
+    out.push(`  ${pc.bold('Got better')}`);
+    for (const c of d.better) out.push(`    ${icon(c.after)} ${c.after.summary} ${pc.dim(`(was: ${c.before.summary})`)}`);
+    if (d.fixed.length) out.push(`    ${pc.green('−')} ${d.fixed.length} ${d.fixed.length === 1 ? 'issue' : 'issues'} fixed`);
+    out.push('');
+  }
+  if (!d.worse.length && !d.added.length && !d.better.length && !d.fixed.length) out.push(`  ${pc.dim('No changes in health.')}`, '');
   return out.join('\n');
 }

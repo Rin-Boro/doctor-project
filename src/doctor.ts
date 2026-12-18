@@ -37,6 +37,7 @@ export const CHECKS: Check[] = [
   perf.assets,
   measure.buildTime,
   measure.testTime,
+  measure.devServer,
   repo.gitRepo,
   repo.gitignore,
   security.secrets,

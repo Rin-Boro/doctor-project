@@ -5,9 +5,12 @@ import cac from 'cac';
 import pc from 'picocolors';
 import { CONFIG_FILE } from './config.js';
 import { createContext } from './context.js';
+import { diff } from './diff.js';
 import { diagnose } from './doctor.js';
+import { readHistory, saveHistory, trendOf } from './history.js';
 import { machineCommand } from './machine/command.js';
-import { renderTerminal } from './reporters/terminal.js';
+import { badge, renderDiffMarkdown, renderMarkdown } from './reporters/markdown.js';
+import { renderDiff, renderTerminal } from './reporters/terminal.js';
 import * as layout from './structure/checks.js';
 import { inferStructure } from './structure/infer.js';
 
@@ -17,6 +20,9 @@ const cli = cac('repodoctor');
 cli
   .command('[dir]', 'Check project health')
   .option('--json', 'Print the report as JSON')
+  .option('--md', 'Print the report as markdown (for PR comments and job summaries)')
+  .option('--save', 'Add the result to .repodoctor/history.json and show the trend')
+  .option('--badge <file>', 'Write a shields.io endpoint JSON with the score')
   .option('--quick', 'Skip slow checks (outdated dependencies)')
   .option('-v, --verbose', 'Show every issue found')
   .option('--all', 'Show all recommendations')
@@ -31,10 +37,16 @@ cli
     }
     const report = await diagnose(root, { quick: opts.quick, measure: opts.measure, machine: opts.machine === false ? false : undefined });
 
+    const history = readHistory(root);
+    if (opts.save) await saveHistory(root, report);
+    if (opts.badge) writeFileSync(resolve(opts.badge), `${JSON.stringify(badge(report.score), null, 2)}\n`);
+
     if (opts.json) {
       process.stdout.write(`${JSON.stringify({ version, ...report }, null, 2)}\n`);
+    } else if (opts.md) {
+      process.stdout.write(renderMarkdown(report));
     } else {
-      console.log(renderTerminal(report, { verbose: opts.verbose, top: opts.all ? Infinity : 5 }));
+      console.log(renderTerminal(report, { verbose: opts.verbose, top: opts.all ? Infinity : 5, trend: trendOf(history, report.score) }));
     }
 
     const min = Number(opts.minScore);
@@ -70,6 +82,31 @@ cli
       for (const c of found) console.log(`    ${pc.yellow('⚠')} ${c.summary}`);
       console.log(pc.dim(`\n  Edit ${CONFIG_FILE} to adjust, then run repodoctor -v for details.\n`));
     }
+  });
+
+cli
+  .command('diff [base]', 'Compare health with another branch or commit (main by default)')
+  .option('--dir <dir>', 'Project folder', { default: '.' })
+  .option('--json', 'Print the comparison as JSON')
+  .option('--md', 'Print it as markdown, for a PR comment')
+  .option('--quick', 'Skip slow checks')
+  .option('--fail-on-drop <n>', 'Exit with code 1 if the score drops by more than n')
+  .option('--min-score <n>', 'Exit with code 1 if the score is lower')
+  .action(async (base: string | undefined, opts) => {
+    const root = resolve(opts.dir);
+    let result;
+    try {
+      result = await diff(root, { base, quick: opts.quick });
+    } catch (err) {
+      console.error((err as Error).message);
+      process.exit(2);
+    }
+    if (opts.json) process.stdout.write(`${JSON.stringify({ version, ...result }, null, 2)}\n`);
+    else if (opts.md) process.stdout.write(renderDiffMarkdown(result));
+    else console.log(renderDiff(result));
+
+    if (opts.failOnDrop !== undefined && -result.delta > Number(opts.failOnDrop)) process.exitCode = 1;
+    if (opts.minScore !== undefined && result.after.score < Number(opts.minScore)) process.exitCode = 1;
   });
 
 cli

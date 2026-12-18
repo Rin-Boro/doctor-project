@@ -1,0 +1,77 @@
+name: RepoDoctor
+description: Health score for JS/TS projects, compared with the base branch on every pull request
+branding:
+  icon: activity
+  color: green
+
+inputs:
+  min-score:
+    description: Fail when the score is below this
+    default: ''
+  fail-on-drop:
+    description: Fail when the score drops by more than this many points
+    default: ''
+  comment:
+    description: Post the report as a pull request comment (updated on every push)
+    default: 'true'
+  working-directory:
+    description: Project folder
+    default: '.'
+  version:
+    description: repodoctor version to run
+    default: latest
+
+outputs:
+  score:
+    description: Health score of the branch
+    value: ${{ steps.run.outputs.score }}
+
+runs:
+  using: composite
+  steps:
+    - id: run
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        BASE_REF: ${{ github.base_ref }}
+        MIN_SCORE: ${{ inputs.min-score }}
+        FAIL_ON_DROP: ${{ inputs.fail-on-drop }}
+        VERSION: ${{ inputs.version }}
+      run: |
+        report="$RUNNER_TEMP/repodoctor.md"
+        args=(--md --quick)
+        [ -n "$MIN_SCORE" ] && args+=(--min-score "$MIN_SCORE")
+        set +e
+        if [ -n "$BASE_REF" ]; then
+          # diff needs the base commit; shallow checkouts don't have it
+          git fetch --no-tags --quiet origin "$BASE_REF"
+          [ -n "$FAIL_ON_DROP" ] && args+=(--fail-on-drop "$FAIL_ON_DROP")
+          npx --yes "repodoctor@$VERSION" diff "origin/$BASE_REF" "${args[@]}" > "$report"
+        else
+          npx --yes "repodoctor@$VERSION" "${args[@]}" > "$report"
+        fi
+        code=$?
+        set -e
+        cat "$report" >> "$GITHUB_STEP_SUMMARY"
+        score=$(sed -n 's/^## 🩺 RepoDoctor: \([0-9]*\)\/100.*/\1/p' "$report" | head -1)
+        echo "score=$score" >> "$GITHUB_OUTPUT"
+        echo "code=$code" >> "$GITHUB_OUTPUT"
+
+    - if: github.event_name == 'pull_request' && inputs.comment == 'true'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        REPO: ${{ github.repository }}
+        PR: ${{ github.event.pull_request.number }}
+      run: |
+        report="$RUNNER_TEMP/repodoctor.md"
+        id=$(gh api "repos/$REPO/issues/$PR/comments" --paginate \
+          --jq '[.[] | select(.body | startswith("<!-- repodoctor -->"))][0].id // empty')
+        if [ -n "$id" ]; then
+          gh api -X PATCH "repos/$REPO/issues/comments/$id" -F "body=@$report" > /dev/null
+        else
+          gh api "repos/$REPO/issues/$PR/comments" -F "body=@$report" > /dev/null
+        fi
+
+    - shell: bash
+      run: exit ${{ steps.run.outputs.code }}

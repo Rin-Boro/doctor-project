@@ -3,7 +3,7 @@ import { basename } from 'node:path';
 import { once } from '../context.js';
 import type { Check } from '../types.js';
 import { bytes, list, plural } from '../util.js';
-import { ago, scanMachine, type NodeApp } from './scan.js';
+import { ago, bunch, scanMachine, type NodeApp } from './scan.js';
 
 const CLEAN = 'npx repodoctor machine --clean';
 
@@ -25,7 +25,9 @@ export const processes: Check = {
     return {
       status: held >= 1e9 || stale.length >= 5 ? 'error' : 'warn',
       summary: `${plural(stale.length, 'abandoned node process')} holding ${bytes(held)}`,
-      issues: stale.map((a) => ({ message: `${appLine(a, snapshot.taken)}: ${a.reasons.join(', ')}` })),
+      issues: bunch(stale).map((b) => ({
+        message: `${appLine({ ...b.first, rss: b.rss, started: b.started }, snapshot.taken)}${b.apps.length > 1 ? ` (×${b.apps.length})` : ''}: ${b.first.reasons.join(', ')}`,
+      })),
       advice: `Stop ${plural(stale.length, 'abandoned node process')} (${bytes(held)})`,
       command: CLEAN,
       minutes: 1,

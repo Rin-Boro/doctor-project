@@ -1,7 +1,7 @@
 import { basename } from 'node:path';
 import pc from 'picocolors';
 import type { StaleProject } from '../machine/modules.js';
-import { ago, type NodeApp } from '../machine/scan.js';
+import { ago, bunch, type NodeApp } from '../machine/scan.js';
 import { bytes } from '../util.js';
 
 const QUIET = new Set(['agent', 'editor', 'service', 'mcp']);
@@ -29,15 +29,15 @@ export function renderMachine(apps: NodeApp[], now: number, modules: { root: str
   if (!apps.length) out.push(`  ${pc.bold('Node processes')}  ${pc.green('none running')}`, '');
   else {
     out.push(`  ${pc.bold('Node processes')}  ${apps.length} running, ${bytes(total)}`);
-    const rows = apps.map((a) => ({
-      app: a,
+    const rows = bunch(apps).map((b) => ({
+      app: b.first,
       cells: [
-        String(a.pid),
-        cut(a.label, 32),
-        cut(a.project ? basename(a.project) : '', 20),
-        ago(now - a.started),
-        bytes(a.rss),
-        a.ports.length ? `:${a.ports[0]}${a.ports.length > 1 ? '+' : ''}` : '',
+        String(b.first.pid),
+        cut(b.first.label, 32) + (b.apps.length > 1 ? ` ×${b.apps.length}` : ''),
+        cut(b.first.project ? basename(b.first.project) : '', 20),
+        ago(now - b.started),
+        bytes(b.rss),
+        b.first.ports.length ? `:${b.first.ports[0]}${b.first.ports.length > 1 ? '+' : ''}` : '',
       ],
     }));
     const widths = rows[0].cells.map((_, i) => Math.max(...rows.map((r) => r.cells[i].length)));

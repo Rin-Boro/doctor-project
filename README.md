@@ -156,6 +156,7 @@ For scripts: `repodoctor machine --clean --yes --older-than 2h` stops abandoned 
 
 ```
 repodoctor [dir]
+repodoctor diff [base]    compare with a branch or commit (main by default)
 repodoctor init [dir]     infer structure rules (--print to preview, --force to overwrite)
 repodoctor machine [dir]  abandoned node processes and forgotten node_modules (--clean, --json)
 
@@ -163,18 +164,85 @@ repodoctor machine [dir]  abandoned node processes and forgotten node_modules (-
   -v, --verbose    list every issue, not just the summary
   --all            show all recommendations, not the top 5
   --json           machine-readable report
+  --md             markdown, for PR comments and job summaries
   --min-score <n>  exit with code 1 below this score
-  --measure        run the build and test scripts: time, peak memory, and whether they pass at all
+  --measure        run build, tests and the dev server: time, memory, and whether they work at all
+  --save           keep the result in .repodoctor/history.json and show the trend next time
+  --badge <file>   write a shields.io endpoint JSON with the score
   --no-machine     leave this computer's processes out of the score (automatic when CI is set)
 ```
 
-In CI:
+### --measure
 
-```bash
-npx repodoctor --quick --min-score 70
+Runs `build`, then `test`, then starts the `dev` script, once the other checks are done:
+
+```
+    ✓ Build takes 1m 34s, peaks at 4.0 GB
+    ✓ Tests take 11s, peaks at 605 MB
+    ⚠ Dev server starts in 3s, first page in 7s, peak 2.2 GB (2.1 GB idle)
 ```
 
-`--measure` runs `build` and `test` one after another once the other checks are done, with `CI=1` so test runners don't stay in watch mode. Nothing is built otherwise: the bundle check only reads what's already in `.next` or `dist`, and says so when the build is older than the code.
+The dev server gets a free port, one request to `/` (that's when most dev servers compile the page), ten seconds to settle, and then it's stopped together with everything it started. Scripts run with `CI=1`, so test runners don't stay in watch mode.
+
+It won't measure on a busy machine (under 2 GB free or CPU over 85%) and stops a script that brings free memory under 1 GB. Without `--measure` nothing is run: the bundle check only reads what's already in `.next` or `dist`, and says so when the build is older than the code.
+
+## Pull requests
+
+`repodoctor diff` checks out the base into a temporary git worktree (borrowing your installed `node_modules`), runs the same checks there and shows what changed:
+
+```
+  🩺 RepoDoctor  my-app compared with origin/main
+
+  Health  84 → 81  ↓ 3
+  Project     80 → 76  ↓ 4
+  Repository  92 → 92
+
+  Got worse
+    ✗ 1 circular dependency (was: No circular dependencies)
+
+  New issues (2)
+    + src/cart.ts → src/checkout.ts → src/cart.ts
+    + src/legacy/old-api.ts  unused file
+```
+
+As a GitHub Action, it posts that as a PR comment and keeps editing the same comment on every push:
+
+```yaml
+name: health
+on: pull_request
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  repodoctor:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - uses: <owner>/repodoctor@v1
+        with:
+          fail-on-drop: 3     # fail if the PR costs more than 3 points
+          min-score: 60
+```
+
+Install dependencies first: unused and circular dependency checks need them. Outside pull requests the action reports the score of the branch alone.
+
+### Badge
+
+```bash
+npx repodoctor --quick --badge .github/health.json
+```
+
+Commit the file (or let a scheduled workflow do it) and point shields.io at it:
+
+```md
+![health](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/<owner>/<repo>/main/.github/health.json)
+```
 
 For coding agents, `--json` gives the full list of issues with files and fix commands. Ask the agent to run it after a task and fix what it finds.
 
@@ -184,9 +252,6 @@ The project score is split into categories: dependencies 20, structure 20, types
 
 ## Roadmap
 
-- dev server memory over time
-- `repodoctor diff main`: how a branch changed the score
-- GitHub Action with a PR comment, badge
 - `repodoctor fix` for the safe fixes
 - MCP server
 
