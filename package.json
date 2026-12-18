@@ -27,7 +27,13 @@
     "dependencies",
     "circular",
     "unused",
-    "audit"
+    "audit",
+    "structure",
+    "monorepo",
+    "nextjs",
+    "nestjs",
+    "mcp",
+    "node-processes"
   ],
   "license": "MIT",
   "dependencies": {
