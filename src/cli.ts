@@ -137,6 +137,15 @@ cli
   .option('--json', 'Print the result as JSON')
   .action((dir: string | undefined, opts) => machineCommand({ dir, ...opts }));
 
+cli
+  .command('port <...ports>', 'Show what holds a port and offer to stop it')
+  .option('--kill', 'stop it without asking (node processes only)')
+  .option('--json', 'machine-readable output')
+  .action(async (ports: string[], opts) => {
+    const { portCommand } = await import('./machine/port.js');
+    await portCommand(ports.map(String), opts);
+  });
+
 cli.command('mcp', 'Run as an MCP server over stdio, for coding agents').action(() => serve(version));
 
 cli

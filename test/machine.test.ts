@@ -127,6 +127,26 @@ describe('servers', () => {
     expect(by(27036)).toMatchObject({ kind: 'app', label: 'Steam' });
     expect(by(445).kind).toBe('system');
   });
+
+  it('names what holds a port and the next free one', async () => {
+    const { parseNetstat, makeSnapshot } = await import('../src/machine/snapshot.js');
+    const { servers } = await import('../src/machine/servers.js');
+    const { portOwner } = await import('../src/machine/port.js');
+    const listeners = parseNetstat(
+      ['  TCP    127.0.0.1:3000   0.0.0.0:0   LISTENING   10', '  TCP    127.0.0.1:3001   0.0.0.0:0   LISTENING   10'].join('\n'),
+    );
+    const snap = makeSnapshot(
+      [
+        { pid: 10, ppid: 1, name: 'node.exe', started: 1000, rss: 3e8, cmd: 'node server.js' },
+        { pid: 11, ppid: 10, name: 'node.exe', started: 2000, rss: 1e8, cmd: 'node worker.js' },
+      ],
+      listeners,
+    );
+    const owner = portOwner(snap, servers(snap, []), 3000);
+    expect(owner).toMatchObject({ port: 3000, free: 3002, rss: 4e8, cmd: 'node server.js' });
+    expect(owner.server?.pid).toBe(10);
+    expect(portOwner(snap, [], 4000)).toEqual({ port: 4000 });
+  });
 });
 
 describe('package caches', () => {

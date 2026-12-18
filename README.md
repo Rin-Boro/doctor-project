@@ -171,6 +171,14 @@ For scripts: `repodoctor machine --clean --yes --older-than 2h` stops abandoned 
 
 `node_modules` are searched in the given folder, or next to the current project if you run it inside one. `--all-servers` lists every listening port, including the ones of desktop programs and the OS. Works on Windows, macOS and Linux.
 
+### What holds a port
+
+```bash
+npx repodoctor port 3000 5173
+```
+
+Prints the program on each port: its project folder, command, how long it has been running, memory, whether it's reachable from the network, and the next free port. A node process can be stopped right there (`--kill` to skip the question); anything else gets the command to stop it yourself. `--json` for scripts.
+
 ### Cleaning up after agent sessions
 
 Agents start dev servers, watchers and test runners, and when the session ends they keep running. With a Claude Code `SessionEnd` hook that never happens:
