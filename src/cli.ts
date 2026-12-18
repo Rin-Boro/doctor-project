@@ -146,6 +146,15 @@ cli
     await portCommand(ports.map(String), opts);
   });
 
+cli
+  .command('notify', 'Stay in the background and show a notification when node processes get abandoned or memory runs low')
+  .option('--interval <seconds>', 'how often to look', { default: '60' })
+  .option('--test', 'show one notification and exit')
+  .action(async (opts) => {
+    const { notifyCommand } = await import('./machine/notify.js');
+    await notifyCommand(opts);
+  });
+
 cli.command('mcp', 'Run as an MCP server over stdio, for coding agents').action(() => serve(version));
 
 cli

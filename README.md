@@ -202,6 +202,15 @@ npx repodoctor port 3000 5173
 
 Prints the program on each port: its project folder, command, how long it has been running, memory, whether it's reachable from the network, and the next free port. A node process can be stopped right there (`--kill` to skip the question); anything else gets the command to stop it yourself. `--json` for scripts.
 
+### Notifications
+
+```bash
+npx repodoctor notify            # keep it running in a terminal tab
+npx repodoctor notify --test     # check that notifications show up
+```
+
+Looks every minute (`--interval 30` to change it) and shows a system notification when a node process gets abandoned, one node process grows past 4 GB, or free memory drops under 8% (at most once every half an hour). Processes that were already abandoned when it started are only listed in the terminal. Windows toasts, macOS Notification Center and `notify-send` on Linux; nothing to install.
+
 ### Cleaning up after agent sessions
 
 Agents start dev servers, watchers and test runners, and when the session ends they keep running. With a Claude Code `SessionEnd` hook that never happens:
