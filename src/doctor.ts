@@ -17,6 +17,7 @@ import * as quality from './checks/quality.js';
 import * as security from './checks/security.js';
 import * as structure from './checks/structure.js';
 import * as supabase from './checks/supabase.js';
+import type { Comparison } from './baseline.js';
 import { CONFIG_FILE } from './config.js';
 import { createContext, matcher, type Context } from './context.js';
 import * as machine from './machine/checks.js';
@@ -112,6 +113,8 @@ export interface Report {
   recommendations: Recommendation[];
   minutes: number;
   ms: number;
+  // set when the project has a baseline to compare with
+  baseline?: Comparison;
 }
 
 async function runCheck(check: Check, ctx: Context): Promise<CheckOutcome> {

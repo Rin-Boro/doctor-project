@@ -3,6 +3,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import cac from 'cac';
 import pc from 'picocolors';
+import { BASELINE_FILE, compare, readBaseline, writeBaseline } from './baseline.js';
 import { CONFIG_FILE } from './config.js';
 import { createContext } from './context.js';
 import { diff } from './diff.js';
@@ -32,6 +33,7 @@ cli
   .option('-v, --verbose', 'Show every issue found')
   .option('--all', 'Show all recommendations')
   .option('--min-score <n>', 'Exit with code 1 if the score is lower')
+  .option('--fail-on-new', `Exit with code 1 if there are problems not in ${BASELINE_FILE}`)
   .option('--measure', 'Run the build and test scripts to time them and record peak memory')
   .option('--no-machine', 'Leave out node processes running on this computer (off in CI anyway)')
   .action(async (dir: string | undefined, opts) => {
@@ -45,6 +47,8 @@ cli
       return;
     }
     const report = await diagnose(root, { quick: opts.quick, measure: opts.measure, machine: opts.machine === false ? false : undefined });
+    const base = readBaseline(root);
+    if (base) report.baseline = compare(report, base);
 
     const history = readHistory(root);
     if (opts.save) await saveHistory(root, report);
@@ -61,6 +65,19 @@ cli
 
     const min = Number(opts.minScore);
     if (opts.minScore !== undefined && report.score < min) process.exitCode = 1;
+    if (opts.failOnNew && report.baseline?.added.length) process.exitCode = 1;
+  });
+
+cli
+  .command('baseline [dir]', `Accept what's found now: later runs and CI report only new problems (writes ${BASELINE_FILE})`)
+  .option('--quick', 'Skip slow checks')
+  .action(async (dir: string | undefined, opts) => {
+    const root = resolve(dir ?? '.');
+    const report = await diagnose(root, { quick: opts.quick, machine: false });
+    const b = writeBaseline(root, report);
+    const n = Object.values(b.known).reduce((s, x) => s + x, 0);
+    console.log(`Saved ${n} known problems to ${join(root, BASELINE_FILE)} (health ${report.score}/100).`);
+    console.log(pc.dim('Commit it, then `repodoctor --fail-on-new` fails only when something new shows up.'));
   });
 
 async function workspaceCommand(root: string, opts: { json?: boolean; html?: string; quick?: boolean; minScore?: string }) {

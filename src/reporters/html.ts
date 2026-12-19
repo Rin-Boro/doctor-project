@@ -1,4 +1,5 @@
 import { basename } from 'node:path';
+import type { Comparison } from '../baseline.js';
 import type { Diff } from '../diff.js';
 import type { Recommendation, Report } from '../doctor.js';
 import type { Entry } from '../history.js';
@@ -292,6 +293,16 @@ ${body}
 const editorPicker = () =>
   `<label>Open files in <select id="editor">${EDITORS.map(([v, n]) => `<option value="${v}">${n}</option>`).join('')}</select></label>`;
 
+function baselineSection(b: Comparison): string {
+  const head = `<h2>Since baseline <span class="muted score">${esc(b.since)}: ${b.added.length ? `<span class="poor">${b.added.length} new</span>` : '<span class="good">nothing new</span>'}, ${b.fixed} fixed, ${b.known} known</span></h2>`;
+  if (!b.added.length) return `<section>${head}</section>`;
+  const items = b.added
+    .slice(0, MAX_ISSUES)
+    .map((a) => (a.issue ? issueItem(a.issue) : `<li>${linkify(a.summary)}</li>`))
+    .join('');
+  return `<section>${head}<ul class="issues">${items}</ul></section>`;
+}
+
 export function renderHtml(report: Report, opts: { history?: Entry[]; generated?: Date } = {}): string {
   const now = opts.generated ?? new Date();
   const present = LEVELS.filter(([l]) => report.levels[l] != null);
@@ -325,6 +336,7 @@ export function renderHtml(report: Report, opts: { history?: Entry[]; generated?
     ${report.notes.map((n) => `<p class="muted">${esc(n)}</p>`).join('')}
   </div>
 </header>
+${report.baseline ? baselineSection(report.baseline) : ''}
 ${recommendations(report.recommendations, report.minutes)}
 <div class="toolbar">
   <input id="search" type="search" placeholder="Filter by file, package or word" aria-label="Filter">

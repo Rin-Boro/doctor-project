@@ -405,6 +405,17 @@ jobs:
 
 Install dependencies first: unused and circular dependency checks need them. Outside pull requests the action reports the score of the branch alone.
 
+### Baseline
+
+A project with 238 queries to paginate won't fix them in one go, and a report that's red every time stops being read. Accept what's there now:
+
+```bash
+npx repodoctor baseline
+git add repodoctor.baseline.json
+```
+
+From then on every run says what's new and what got fixed since, and `--fail-on-new` fails CI only on problems that weren't there before. Line numbers and counts in messages are ignored when comparing, so an edit above an old problem doesn't make it new. Run `baseline` again to accept the current state.
+
 ### Badge
 
 ```bash

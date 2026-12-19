@@ -43,6 +43,14 @@ export function renderMarkdown(report: Report): string {
   out.push('| | Score |', '|---|---|');
   for (const [level, name] of LEVELS) if (report.levels[level] != null) out.push(`| ${name} | ${report.levels[level]} |`);
   out.push('');
+  if (report.baseline) {
+    const b = report.baseline;
+    out.push(`**Since baseline (${b.since}):** ${b.added.length} new, ${b.fixed} fixed, ${b.known} known`, '');
+    for (const a of b.added.slice(0, MAX_ISSUES))
+      out.push(`- 🆕 ${a.issue ? `${a.issue.file ? `\`${a.issue.file}\` ` : ''}${esc(a.issue.message)}` : esc(a.summary)}`);
+    if (b.added.length > MAX_ISSUES) out.push(`- …and ${b.added.length - MAX_ISSUES} more`);
+    if (b.added.length) out.push('');
+  }
   const problems = report.checks.filter((c) => c.status === 'warn' || c.status === 'error');
   if (problems.length) {
     for (const c of problems) out.push(`- ${ICON[c.status]} ${esc(c.summary)}`);

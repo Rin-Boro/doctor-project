@@ -1,5 +1,6 @@
 import pc from 'picocolors';
 import type { Diff } from '../diff.js';
+import type { Comparison } from '../baseline.js';
 import type { Report } from '../doctor.js';
 import type { Trend } from '../history.js';
 import type { CheckOutcome, Level } from '../types.js';
@@ -48,6 +49,18 @@ function change(d: number): string {
   return d > 0 ? pc.green(`↑ ${d}`) : d < 0 ? pc.red(`↓ ${-d}`) : pc.dim('no change');
 }
 
+function baselineLines(b: Comparison): string[] {
+  const head = `  ${pc.bold('Since baseline')} ${pc.dim(`(${b.since})`)}  ${b.added.length ? pc.red(`${b.added.length} new`) : pc.green('nothing new')}, ${b.fixed ? pc.green(`${b.fixed} fixed`) : '0 fixed'}, ${b.known} known`;
+  const out = [head];
+  for (const a of b.added.slice(0, 10)) {
+    out.push(
+      `    ${pc.red('+')} ${a.issue ? `${a.issue.file ? `${a.issue.file}  ` : ''}${a.issue.message}` : a.summary} ${pc.dim(`(${a.check})`)}`,
+    );
+  }
+  if (b.added.length > 10) out.push(pc.dim(`    … and ${b.added.length - 10} more`));
+  return [...out, ''];
+}
+
 export function renderTerminal(report: Report, opts: { verbose?: boolean; top?: number; trend?: Trend | null } = {}): string {
   const verbose = Boolean(opts.verbose);
   const top = opts.top ?? 5;
@@ -58,6 +71,7 @@ export function renderTerminal(report: Report, opts: { verbose?: boolean; top?: 
   for (const note of report.notes) out.push(pc.dim(`  ${note}`), '');
   const trend = opts.trend ? `  ${change(opts.trend.delta)} ${pc.dim(`since ${opts.trend.since}`)}` : '';
   out.push(`  ${pc.bold('Health')}  ${colorFor(report.score)(pc.bold(`${report.score}/100`))}  ${bar(report.score)}${trend}`, '');
+  if (report.baseline) out.push(...baselineLines(report.baseline));
 
   for (const level of Object.keys(LEVEL_NAMES) as Level[]) {
     const score = report.levels[level];
