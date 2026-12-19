@@ -1,10 +1,14 @@
 # repocheckup
 
-One command to see what's wrong with a JS/TS project.
+One command to see what's wrong with a JS/TS project, and with the computer you build it on.
 
 ```bash
-npx repocheckup
+npx repocheckup                  # the project: code, dependencies, repository
+npx repocheckup machine          # this computer: node processes left running, ports, memory, disk
+npx repocheckup machine --watch  # keep watching it live
 ```
+
+[Читать на русском](README.ru.md)
 
 ```
   🩺 RepoCheckup  my-app (next, react, typescript, pnpm)
@@ -43,8 +47,9 @@ Each recommendation shows how many points it brings back, and they're sorted so 
 - **It says what to do, not just what's wrong.** Every recommendation comes with the command to run and the points it brings back, cheapest first, plus an estimate of how long the whole cleanup takes. A major update comes with its migration guide.
 - **It fixes the boring part.** `repocheckup fix` adds what's missing to `.gitignore`, removes unused dependencies, moves vulnerable packages to a fixed version without a major jump, moves misplaced files and rewrites their imports. Everything lands in `git diff`, nothing is committed for you.
 - **It knows your stack.** Next.js, React, NestJS, Vite, Prisma, Supabase, GraphQL, Deno and monorepos get checks of their own: `"use client"` pages, render loops, N+1 queries, tables without row level security, list queries without a limit.
-- **It looks past the code.** Secrets that were deleted but still sit in git history; node processes nobody stopped, ports they hold, gigabytes of forgotten `node_modules`, caches and Docker images on your machine.
-- **Made for working with AI agents.** An MCP server lets an agent check its own work and ask where a new file goes, and a Claude Code hook stops the dev servers a session left running.
+- **It watches your computer, not just the code.** Dev servers, watchers and test runners keep running after the terminal or the agent that started them is gone. `machine` finds them (parent gone, the same server started twice, running for days), shows the ports and memory they hold, and stops them safely: only node, bun and deno, together with everything they started. `machine --watch` is a live view of CPU, memory and what to close; `notify` sits in the background and tells you when a process gets abandoned, grows past 4 GB or memory runs low. It also finds gigabytes of forgotten `node_modules`, package caches, old Node versions and unused Docker images.
+- **It looks into git history.** Secrets that were deleted long ago but still sit in every clone.
+- **Made for working with AI agents.** Agents start servers and forget them. A Claude Code hook stops whatever a session left running when it ends, and an MCP server lets an agent check its own work, ask where a new file goes and see which processes it left behind.
 - **Fits into CI without turning it red.** The GitHub Action comments on a pull request with what it made better or worse, and a baseline lets an old project fail only on new problems.
 - **Nothing to sign up for.** It runs locally with `npx`, needs no config, and your code never leaves the machine; only the package registry is asked about versions and advisories.
 - **Honest about guesses.** Findings that come from reading code patterns are marked `≈`, and structure rules are taken from how your project is already laid out.
