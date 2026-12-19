@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import ts from 'typescript';
 import { readText, sourceFiles, type Context } from './context.js';
@@ -98,6 +98,15 @@ export function buildGraph(ctx: Context): ImportGraph {
   const optionsOf = optionsFor(ctx.root);
   const cache = ts.createModuleResolutionCache(ctx.root, (s) => s.toLowerCase());
   const edges: Record<string, string[]> = {};
+  // resolution answers with real paths: /private/var for /var on a mac, a long name for C:\Users\RUNNER~1
+  let real = ctx.root;
+  try {
+    real = realpathSync.native(ctx.root);
+  } catch {}
+  const fromRoot = (file: string) => {
+    const rel = relative(ctx.root, file);
+    return (rel.startsWith('..') && real !== ctx.root ? relative(real, file) : rel).replace(/\\/g, '/');
+  };
   for (const file of files) {
     const abs = join(ctx.root, file);
     const text = readText(ctx, file) || readLarge(abs);
@@ -106,7 +115,7 @@ export function buildGraph(ctx: Context): ImportGraph {
       if (typeOnly(text, ref.pos)) continue;
       const hit = ts.resolveModuleName(ref.fileName, abs, optionsOf(abs), ts.sys, cache).resolvedModule;
       if (!hit || hit.isExternalLibraryImport) continue;
-      let rel = relative(ctx.root, hit.resolvedFileName).replace(/\\/g, '/');
+      let rel = fromRoot(hit.resolvedFileName);
       // x.mjs with x.d.mts next to it resolves to the declarations; the code that runs is x.mjs
       if (!known.has(rel)) rel = rel.replace(/\.d\.(m|c)?ts$/, (_, k: string | undefined) => `.${k ?? ''}js`);
       if (known.has(rel) && rel !== file) deps.add(rel);

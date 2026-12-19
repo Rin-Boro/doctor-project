@@ -67,9 +67,12 @@ describe('abandoned processes', () => {
     for (let i = 0; i < 100 && !existsSync(portFile); i++) await new Promise((r) => setTimeout(r, 100));
     const port = Number(readFileSync(portFile, 'utf8'));
 
-    const { apps } = await scanMachine();
+    const { apps, snapshot } = await scanMachine();
     const app = apps.find((a) => a.cmd.includes(marker));
-    expect(app).toBeDefined();
+    // what the scan saw of it, for when a platform behaves differently
+    const seen = [...snapshot.procs.values()].filter((p) => p.cmd?.includes(marker));
+    const parents = seen.map((p) => snapshot.procs.get(p.ppid));
+    expect(app, JSON.stringify({ seen, parents, apps: apps.map((a) => [a.pid, a.label, a.kind]) })).toBeDefined();
     pid = app!.pid;
     expect(app!.ports).toContain(port);
     expect(app!.protected).toBe(false);

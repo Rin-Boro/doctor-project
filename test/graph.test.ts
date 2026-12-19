@@ -1,3 +1,5 @@
+import { rmdirSync, symlinkSync, unlinkSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { createContext } from '../src/context.js';
 import { buildGraph } from '../src/graph.js';
@@ -22,5 +24,24 @@ describe('import graph', () => {
     expect(g.edges['apps/web/src/a.ts']).toEqual(['apps/web/src/b.ts']);
     expect(g.edges['scripts/big.mjs']).toEqual(['scripts/lib/x.mjs']);
     expect(g.cycles).toEqual([['apps/web/src/a.ts', 'apps/web/src/b.ts']]);
+  });
+
+  // a project opened through a link: /var is one on a mac, and resolution answers with /private/var
+  it('finds cycles in a folder reached through a link', async () => {
+    const root = fixture({
+      'package.json': { name: 'a' },
+      'src/a.ts': "import { b } from './b';\nexport const a = b;\n",
+      'src/b.ts': "import { a } from './a';\nexport const b = 1;\nexport const c = () => a;\n",
+    });
+    const link = join(dirname(root), `link-${process.pid}-${Date.now()}`);
+    symlinkSync(root, link, 'junction');
+    try {
+      const g = buildGraph(await createContext(link));
+      expect(g.cycles).toEqual([['src/a.ts', 'src/b.ts']]);
+    } finally {
+      // only the link goes, never what it points to
+      if (process.platform === 'win32') rmdirSync(link);
+      else unlinkSync(link);
+    }
   });
 });

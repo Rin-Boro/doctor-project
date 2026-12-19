@@ -113,7 +113,8 @@ describe('findings by code patterns', () => {
     const report = await diagnose(root, { checks: [guess], machine: false });
     expect(report.checks[0].heuristic).toBe(true);
     expect(report.recommendations[0]).toMatchObject({ check: 'guess', heuristic: true });
-    const text = renderTerminal(report, {});
+    // eslint-disable-next-line no-control-regex
+    const text = renderTerminal(report, {}).replace(/\x1b\[[0-9;]*m/g, '');
     expect(text).toContain('2 maybe slow things ≈');
     expect(text).toContain('found by code patterns');
   });
