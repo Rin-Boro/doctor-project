@@ -13,7 +13,7 @@ export function detectLang(flag?: string): Lang {
   const pick = (s?: string) => (s && /^ru\b|^ru[-_]/i.test(s) ? 'ru' : s && /^en\b|^en[-_]/i.test(s) ? 'en' : undefined);
   return (
     pick(flag) ??
-    pick(process.env.REPOCHECKUP_LANG) ??
+    pick(process.env.DOCTOR_PROJECT_LANG) ??
     pick(process.env.LC_ALL) ??
     pick(process.env.LANG) ??
     pick(Intl.DateTimeFormat().resolvedOptions().locale) ??
@@ -135,8 +135,8 @@ const UI: Record<string, string> = {
   and: 'и',
   'Live view with CPU, memory and what to close': 'Живой просмотр с CPU, памятью и тем, что закрыть',
   'Nothing abandoned. Nice.': 'Брошенного ничего нет. Отлично.',
-  'Details per project: repocheckup <dir>/<project>, or --html for one page each':
-    'Подробно по проекту: repocheckup <папка>/<проект>, или --html, по странице на каждый',
+  'Details per project: doctor-project <dir>/<project>, or --html for one page each':
+    'Подробно по проекту: doctor-project <папка>/<проект>, или --html, по странице на каждый',
 };
 
 const FORMS: Record<string, [string, string, string, string]> = {

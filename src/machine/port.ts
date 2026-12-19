@@ -49,7 +49,7 @@ export async function portCommand(ports: string[], opts: { kill?: boolean; json?
   const nums = ports.map(Number);
   const bad = ports.filter((_, i) => !Number.isInteger(nums[i]) || nums[i] < 1 || nums[i] > 65535);
   if (!nums.length || bad.length) {
-    console.error(`Not a port: ${bad.join(', ') || '(none given)'}. Usage: repocheckup port 3000 [5173 …]`);
+    console.error(`Not a port: ${bad.join(', ') || '(none given)'}. Usage: doctor-project port 3000 [5173 …]`);
     process.exit(2);
   }
   const snap = await snapshot();

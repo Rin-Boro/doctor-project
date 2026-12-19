@@ -25,7 +25,7 @@ describe('notifications', () => {
     const lost = app(1, { reasons: ['parent process is gone'] });
     let alerts = alertsFor({ apps: [lost, app(2)], free: 8e9, total, now: 0 }, state);
     expect(alerts.map((a) => a.title)).toEqual(['1 abandoned node process, 300 MB']);
-    expect(alerts[0].body).toBe('vite (shop): parent process is gone. npx repocheckup machine --clean');
+    expect(alerts[0].body).toBe('vite (shop): parent process is gone. npx doctor-project machine --clean');
 
     alerts = alertsFor({ apps: [lost], free: 5e8, total, now: 60_000 }, state);
     expect(alerts.map((a) => a.key)).toEqual(['memory']);

@@ -3,8 +3,8 @@ import { join } from 'node:path';
 import type { Report } from './doctor.js';
 import type { CheckOutcome, Issue } from './types.js';
 
-// next to repocheckup.config.json, and committed with it: the whole team compares against the same list
-export const BASELINE_FILE = 'repocheckup.baseline.json';
+// next to doctor-project.config.json, and committed with it: the whole team compares against the same list
+export const BASELINE_FILE = 'doctor-project.baseline.json';
 
 export interface Baseline {
   created: string;

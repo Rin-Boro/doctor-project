@@ -21,7 +21,7 @@ import { inferStructure } from './structure/infer.js';
 import { checkWorkspace, isWorkspace } from './workspace.js';
 
 const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
-const cli = cac('repocheckup');
+const cli = cac('doctor-project');
 // before any command runs: every reporter reads it
 const langAt = process.argv.findIndex((a) => a === '--lang' || a.startsWith('--lang='));
 setLang(detectLang(langAt < 0 ? undefined : (process.argv[langAt].split('=')[1] ?? process.argv[langAt + 1])));
@@ -31,7 +31,7 @@ cli
   .command('[dir]', 'Check project health; a folder of projects gets a summary of all of them')
   .option('--json', 'Print the report as JSON')
   .option('--md', 'Print the report as markdown (for PR comments and job summaries)')
-  .option('--save', 'Add the result to .repocheckup/history.json and show the trend')
+  .option('--save', 'Add the result to .doctor-project/history.json and show the trend')
   .option('--badge <file>', 'Write a shields.io endpoint JSON with the score')
   .option('--html <file>', 'Write the report as a single HTML page')
   .option('--quick', 'Skip slow checks: registry lookups, deprecated APIs, git history')
@@ -84,7 +84,7 @@ cli
     const b = writeBaseline(root, report);
     const n = Object.values(b.known).reduce((s, x) => s + x, 0);
     console.log(`Saved ${n} known problems to ${join(root, BASELINE_FILE)} (health ${report.score}/100).`);
-    console.log(pc.dim('Commit it, then `repocheckup --fail-on-new` fails only when something new shows up.'));
+    console.log(pc.dim('Commit it, then `doctor-project --fail-on-new` fails only when something new shows up.'));
   });
 
 async function workspaceCommand(root: string, opts: { json?: boolean; html?: string; quick?: boolean; minScore?: string }) {
@@ -142,7 +142,7 @@ cli
     else {
       console.log(`\n  Already off the rules:`);
       for (const c of found) console.log(`    ${pc.yellow('⚠')} ${c.summary}`);
-      console.log(pc.dim(`\n  Edit ${CONFIG_FILE} to adjust, then run repocheckup -v for details.\n`));
+      console.log(pc.dim(`\n  Edit ${CONFIG_FILE} to adjust, then run doctor-project -v for details.\n`));
     }
   });
 
@@ -246,10 +246,10 @@ cli
           );
       } else if (action === 'uninstall') {
         const r = uninstallHook(project);
-        console.log(r.changed ? `Removed the hook from ${r.file}` : `No repocheckup hook in ${r.file}`);
+        console.log(r.changed ? `Removed the hook from ${r.file}` : `No doctor-project hook in ${r.file}`);
       } else if (action === 'status') {
         const r = hookStatus(project);
-        console.log(r.installed ? `Installed in ${r.file}` : `Not installed in ${r.file}. Run: repocheckup hook install`);
+        console.log(r.installed ? `Installed in ${r.file}` : `Not installed in ${r.file}. Run: doctor-project hook install`);
       } else {
         console.error(`Unknown action "${action}": use install, uninstall or status`);
         process.exitCode = 2;

@@ -45,7 +45,7 @@ export interface Config {
   checks?: Record<string, 'off' | CheckConfig>;
 }
 
-export const CONFIG_FILE = 'repocheckup.config.json';
+export const CONFIG_FILE = 'doctor-project.config.json';
 
 export function loadConfig(root: string): { config: Config; file: string } | null {
   const file = join(root, CONFIG_FILE);
@@ -54,7 +54,7 @@ export function loadConfig(root: string): { config: Config; file: string } | nul
     if (!config) throw new Error(`${CONFIG_FILE} is not valid JSON`);
     return { config, file: CONFIG_FILE };
   }
-  const pkg = readJson<{ repocheckup?: unknown }>(join(root, 'package.json'));
-  if (pkg?.repocheckup && typeof pkg.repocheckup === 'object') return { config: pkg.repocheckup as Config, file: 'package.json' };
+  const own = readJson<Record<string, unknown>>(join(root, 'package.json'))?.['doctor-project'];
+  if (own && typeof own === 'object') return { config: own as Config, file: 'package.json' };
   return null;
 }

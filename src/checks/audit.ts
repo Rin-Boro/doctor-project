@@ -232,7 +232,7 @@ export function audit(ctx: Context): Promise<AuditResult | { skip: string }> {
           .join(' ')}`,
       };
     }
-    return { skip: `${ctx.pm} has no audit command repocheckup can read yet` };
+    return { skip: `${ctx.pm} has no audit command doctor-project can read yet` };
   });
 }
 
@@ -276,7 +276,7 @@ export const vulnerabilities: Check = {
           ? undefined
           : `Update vulnerable dependencies, starting with ${critical.name} (${critical.severity}${critical.prod ? ', in production' : ''})`,
       // fix moves each package only as far as its fixed release; a plain upgrade moves everything
-      command: ['npm', 'pnpm', 'yarn'].includes(ctx.pm) ? 'npx repocheckup fix' : r.command || undefined,
+      command: ['npm', 'pnpm', 'yarn'].includes(ctx.pm) ? 'npx doctor-project fix' : r.command || undefined,
       minutes: 10 + Math.min(vulns.length, 10) * 3,
       score: status === 'error' ? Math.max(0, 0.3 - prodSevere * 0.05) : status === 'warn' ? 0.6 : 0.9,
     };

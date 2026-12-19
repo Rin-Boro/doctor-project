@@ -1,17 +1,17 @@
-# repocheckup
+# doctor-project
 
 One command to see what's wrong with a JS/TS project, and with the computer you build it on.
 
 ```bash
-npx repocheckup                  # the project: code, dependencies, repository
-npx repocheckup machine          # this computer: node processes left running, ports, memory, disk
-npx repocheckup machine --watch  # keep watching it live
+npx doctor-project                  # the project: code, dependencies, repository
+npx doctor-project machine          # this computer: node processes left running, ports, memory, disk
+npx doctor-project machine --watch  # keep watching it live
 ```
 
 [Читать на русском](README.ru.md)
 
 ```
-  🩺 RepoCheckup  my-app (next, react, typescript, pnpm)
+  🩺 Doctor Project  my-app (next, react, typescript, pnpm)
 
   Health  72/100  ━━━━━━━━━━━━━━━━━━━━━━────────
 
@@ -41,11 +41,11 @@ npx repocheckup machine --watch  # keep watching it live
 
 Each recommendation shows how many points it brings back, and they're sorted so the cheapest wins come first.
 
-## Why repocheckup
+## Why doctor-project
 
 - **One report instead of a dozen tools.** Unused code and dependencies, import cycles, duplicates, outdated and deprecated packages, vulnerabilities, secrets, structure, performance: knip, jscpd, `npm audit`, the TypeScript checker and its own checks run side by side and end up in one list with one score.
 - **It says what to do, not just what's wrong.** Every recommendation comes with the command to run and the points it brings back, cheapest first, plus an estimate of how long the whole cleanup takes. A major update comes with its migration guide.
-- **It fixes the boring part.** `repocheckup fix` adds what's missing to `.gitignore`, removes unused dependencies, moves vulnerable packages to a fixed version without a major jump, moves misplaced files and rewrites their imports. Everything lands in `git diff`, nothing is committed for you.
+- **It fixes the boring part.** `doctor-project fix` adds what's missing to `.gitignore`, removes unused dependencies, moves vulnerable packages to a fixed version without a major jump, moves misplaced files and rewrites their imports. Everything lands in `git diff`, nothing is committed for you.
 - **It knows your stack.** Next.js, React, NestJS, Vite, Prisma, Supabase, GraphQL, Deno and monorepos get checks of their own: `"use client"` pages, render loops, N+1 queries, tables without row level security, list queries without a limit.
 - **It watches your computer, not just the code.** Dev servers, watchers and test runners keep running after the terminal or the agent that started them is gone. `machine` finds them (parent gone, the same server started twice, running for days), shows the ports and memory they hold, and stops them safely: only node, bun and deno, together with everything they started. `machine --watch` is a live view of CPU, memory and what to close; `notify` sits in the background and tells you when a process gets abandoned, grows past 4 GB or memory runs low. It also finds gigabytes of forgotten `node_modules`, package caches, old Node versions and unused Docker images.
 - **It looks into git history.** Secrets that were deleted long ago but still sit in every clone.
@@ -61,13 +61,13 @@ Works on Windows, macOS and Linux; reports in English or Russian.
 Needs Node 22 or newer. Nothing to install to try it:
 
 ```bash
-npx repocheckup
+npx doctor-project
 ```
 
 To pin the version for the team and CI:
 
 ```bash
-npm install --save-dev repocheckup
+npm install --save-dev doctor-project
 ```
 
 ## What it checks
@@ -137,16 +137,16 @@ Projects with Deno code next to Node, like Supabase edge functions, are read as 
 
 ## Project structure
 
-Tell repocheckup how the project is laid out, and it will point out what doesn't fit: a component sitting in `pages/`, `components/` importing from a page, a `helpers-new/` folder next to `helpers/`.
+Tell doctor-project how the project is laid out, and it will point out what doesn't fit: a component sitting in `pages/`, `components/` importing from a page, a `helpers-new/` folder next to `helpers/`.
 
 Easiest way is to let it read the current layout:
 
 ```bash
-npx repocheckup init
+npx doctor-project init
 ```
 
 ```
-  Wrote repocheckup.config.json
+  Wrote doctor-project.config.json
     stack looks like nextjs-app
     components live in ui, app (3 elsewhere will be reported)
     3 import rules (lower layers don't import upper ones)
@@ -183,22 +183,22 @@ It only writes down rules the project mostly follows already, so the config desc
 - `unknownDirs`: report folders that aren't part of any layer. `ignoreDirs` lists exceptions.
 - `preset`: start from `nextjs-app`, `nextjs-pages`, `vite-react`, `fsd` or `nest` and add your own rules on top.
 
-Without a config, repocheckup guesses the preset from the stack and only applies the rules that make sense for the folders you have.
+Without a config, doctor-project guesses the preset from the stack and only applies the rules that make sense for the folders you have.
 
-In a monorepo each workspace gets its own preset (or its own `repocheckup.config.json`), so `apps/web` can be checked as a Next.js app and `apps/api` as a NestJS service in one run. Layers are named after the workspace: `web/ui`, `api/services`.
+In a monorepo each workspace gets its own preset (or its own `doctor-project.config.json`), so `apps/web` can be checked as a Next.js app and `apps/api` as a NestJS service in one run. Layers are named after the workspace: `web/ui`, `api/services`.
 
-The config can also live under `"repocheckup"` in package.json.
+The config can also live under `"doctor-project"` in package.json.
 
 ## Machine
 
 Dev servers, watchers and test runners keep running after the terminal (or the agent that started them) is gone. They hold ports, eat RAM and pile up.
 
 ```bash
-npx repocheckup machine
+npx doctor-project machine
 ```
 
 ```
-  🩺 RepoCheckup  machine
+  🩺 Doctor Project  machine
 
   Node processes  4 running, 5.1 GB
     ✗ 24312  vite      shop      15h 32m   27 MB  :5173  parent process is gone
@@ -231,12 +231,12 @@ npx repocheckup machine
       $ git -C "~/projects/shop" worktree remove "~/projects/shop-redesign"
 
   Can free 1.2 GB of RAM and 2.3 GB of disk
-    $ npx repocheckup machine --clean
+    $ npx doctor-project machine --clean
 ```
 
 `--clean` lets you pick what to stop and which `node_modules` (plus `.next`, `.turbo` and other build caches) to delete; the abandoned ones are preselected. It only ever touches node, bun and deno processes, never your agent, and checks that a pid still belongs to the same process right before stopping it. A process is stopped together with everything it started.
 
-For scripts: `repocheckup machine --clean --yes --older-than 2h` stops abandoned processes older than two hours without asking. `--yes` refuses to run without `--older-than`, and never deletes folders.
+For scripts: `doctor-project machine --clean --yes --older-than 2h` stops abandoned processes older than two hours without asking. `--yes` refuses to run without `--older-than`, and never deletes folders.
 
 Old Node versions and build caches can be deleted from `--clean` too (not preselected). Docker and worktrees only get a command to run: Docker volumes may hold database data and are never part of it, and a worktree with uncommitted changes or without a branch is left out. On Windows the Docker disk image doesn't shrink after a prune, the report says how to compact it.
 
@@ -245,7 +245,7 @@ Old Node versions and build caches can be deleted from `--clean` too (not presel
 ### What holds a port
 
 ```bash
-npx repocheckup port 3000 5173
+npx doctor-project port 3000 5173
 ```
 
 Prints the program on each port: its project folder, command, how long it has been running, memory, whether it's reachable from the network, and the next free port. A node process can be stopped right there (`--kill` to skip the question); anything else gets the command to stop it yourself. `--json` for scripts.
@@ -253,27 +253,27 @@ Prints the program on each port: its project folder, command, how long it has be
 ### Notifications
 
 ```bash
-npx repocheckup notify            # keep it running in a terminal tab
-npx repocheckup notify --test     # check that notifications show up
+npx doctor-project notify            # keep it running in a terminal tab
+npx doctor-project notify --test     # check that notifications show up
 ```
 
-Looks every minute (`--interval 30` to change it) and shows a system notification when a node process gets abandoned, one node process grows past 4 GB, or free memory drops under 8% (at most once every half an hour). Processes that were already abandoned when it started are only listed in the terminal. Once a day it also checks the projects in the folder (`notify ~/projects`, or next to the current one) and tells you about new critical or high vulnerabilities that reach production and newly deprecated packages; the first check sums up what's already there, later ones only what's new. What it has seen is kept in `~/.repocheckup/notify.json`. `--no-deps` turns this off. Windows toasts, macOS Notification Center and `notify-send` on Linux; nothing to install.
+Looks every minute (`--interval 30` to change it) and shows a system notification when a node process gets abandoned, one node process grows past 4 GB, or free memory drops under 8% (at most once every half an hour). Processes that were already abandoned when it started are only listed in the terminal. Once a day it also checks the projects in the folder (`notify ~/projects`, or next to the current one) and tells you about new critical or high vulnerabilities that reach production and newly deprecated packages; the first check sums up what's already there, later ones only what's new. What it has seen is kept in `~/.doctor-project/notify.json`. `--no-deps` turns this off. Windows toasts, macOS Notification Center and `notify-send` on Linux; nothing to install.
 
 ### Cleaning up after agent sessions
 
 Agents start dev servers, watchers and test runners, and when the session ends they keep running. With a Claude Code `SessionEnd` hook that never happens:
 
 ```bash
-npx repocheckup hook install            # your user settings, ~/.claude/settings.json
-npx repocheckup hook install --project  # this project only, .claude/settings.json
+npx doctor-project hook install            # your user settings, ~/.claude/settings.json
+npx doctor-project hook install --project  # this project only, .claude/settings.json
 ```
 
-When a session ends, `repocheckup session-cleanup` stops the node processes that session started: everything under the agent's process, plus servers that already lost their parent shell if they started during the session in its folder. MCP servers, editors, other agents and other sessions are left alone, and `/clear` doesn't count as an ending. What got stopped is written to `~/.repocheckup/sessions.log`. `--keep vite,storybook` leaves those running, `--dry-run` shows what would go. Other settings in the file are kept as they are; `hook uninstall` removes only this hook.
+When a session ends, `doctor-project session-cleanup` stops the node processes that session started: everything under the agent's process, plus servers that already lost their parent shell if they started during the session in its folder. MCP servers, editors, other agents and other sessions are left alone, and `/clear` doesn't count as an ending. What got stopped is written to `~/.doctor-project/sessions.log`. `--keep vite,storybook` leaves those running, `--dry-run` shows what would go. Other settings in the file are kept as they are; `hook uninstall` removes only this hook.
 
 ### Live view
 
 ```bash
-npx repocheckup machine --watch
+npx doctor-project machine --watch
 ```
 
 A screen that refreshes every few seconds (`--interval 5` to change it): CPU and memory, the heaviest programs (all of them, grouped: Chrome ×16, VS Code ×19), node processes by project with their CPU, dev servers and databases with their ports, and numbered suggestions:
@@ -293,10 +293,10 @@ Package caches are cleared by deleting the cache folders themselves: `npm cache 
 
 ## Fix
 
-Some findings need no judgement. `repocheckup fix` takes care of those:
+Some findings need no judgement. `doctor-project fix` takes care of those:
 
 ```
-  🩺 RepoCheckup  fix (health 51/100)
+  🩺 Doctor Project  fix (health 51/100)
 
   ● Add .env to .gitignore
   ● Stop tracking .env
@@ -321,7 +321,7 @@ You pick what to apply; `●` are picked by default, `○` (deleting files, movi
 
 Moving a file rewrites every import of it: relative paths, tsconfig aliases like `@/`, `.js` specifiers for `.ts` files, `vi.mock` and dynamic imports, and the moved file's own imports. It's a `git mv`, so history follows the file.
 
-Images over 300 KB or wider than 3840px can be compressed in place (`○`): same file names and formats, so nothing in the code changes, oversized ones scaled down to 3840px, PNGs palettized, JPEGs through mozjpeg. A file is only replaced when that saves at least 5%, and the original is kept in `.repocheckup/originals/` (added to `.gitignore`). It uses the project's own `sharp`, which Next.js projects already have. SVGs with editor metadata go through `svgo`.
+Images over 300 KB or wider than 3840px can be compressed in place (`○`): same file names and formats, so nothing in the code changes, oversized ones scaled down to 3840px, PNGs palettized, JPEGs through mozjpeg. A file is only replaced when that saves at least 5%, and the original is kept in `.doctor-project/originals/` (added to `.gitignore`). It uses the project's own `sharp`, which Next.js projects already have. SVGs with editor metadata go through `svgo`.
 
 Vulnerable packages are moved to the first fixed release on the same major (the same minor before 1.0), so nothing should break. One you list in `package.json` gets its version changed there, keeping `^` or `~`. A nested one is refreshed in the lockfile as far as its parents allow: `npm update <names>`, `yarn up -R` on yarn 2+, and on yarn 1, which has no such command, its `yarn.lock` entries are dropped and resolved again. pnpm keeps nested versions in place, so there it's an override scoped to the vulnerable line, and you pick it (`○`). A package whose fix only exists in a new major is listed and left to you.
 
@@ -330,20 +330,20 @@ Vulnerable packages are moved to the first fixed release on the same major (the 
 ## Commands
 
 ```
-repocheckup [dir]              check a project, or a folder of projects
-repocheckup baseline [dir]     accept what's found now; later runs report what's new
-repocheckup diff [base]        compare with a branch or commit (origin/main or main by default)
-repocheckup fix [dir]          apply the fixes that need no judgement
-repocheckup init [dir]         infer structure rules and write repocheckup.config.json
-repocheckup machine [dir]      abandoned node processes, ports, forgotten node_modules, caches
-repocheckup port <ports...>    what holds a port, and stop it
-repocheckup notify [dir]       stay in the background and notify about processes, memory, new vulnerabilities
-repocheckup hook <action>      install | uninstall | status: clean up after Claude Code sessions
-repocheckup session-cleanup    stop what the current agent session left running (the hook runs it)
-repocheckup mcp                MCP server over stdio, for coding agents
+doctor-project [dir]              check a project, or a folder of projects
+doctor-project baseline [dir]     accept what's found now; later runs report what's new
+doctor-project diff [base]        compare with a branch or commit (origin/main or main by default)
+doctor-project fix [dir]          apply the fixes that need no judgement
+doctor-project init [dir]         infer structure rules and write doctor-project.config.json
+doctor-project machine [dir]      abandoned node processes, ports, forgotten node_modules, caches
+doctor-project port <ports...>    what holds a port, and stop it
+doctor-project notify [dir]       stay in the background and notify about processes, memory, new vulnerabilities
+doctor-project hook <action>      install | uninstall | status: clean up after Claude Code sessions
+doctor-project session-cleanup    stop what the current agent session left running (the hook runs it)
+doctor-project mcp                MCP server over stdio, for coding agents
 ```
 
-Every command takes `--lang <en|ru>` (the system language by default, `REPOCHECKUP_LANG` works too), `-h` for help and `-V` for the version.
+Every command takes `--lang <en|ru>` (the system language by default, `DOCTOR_PROJECT_LANG` works too), `-h` for help and `-V` for the version.
 
 **Checking a project**
 
@@ -358,7 +358,7 @@ Every command takes `--lang <en|ru>` (the system language by default, `REPOCHECK
   --fail-on-new    exit with code 1 on problems not in the baseline
   --timings        how long each check took
   --measure        run build, tests and the dev server: time, memory, and whether they work at all
-  --save           keep the result in .repocheckup/history.json and show the trend next time
+  --save           keep the result in .doctor-project/history.json and show the trend next time
   --badge <file>   write a shields.io endpoint JSON with the score
   --no-machine     leave this computer's processes out of the score (automatic when CI is set)
 ```
@@ -430,14 +430,14 @@ Checks run in a worker thread that's watched: if one gets stuck in synchronous c
 
 ### HTML report
 
-`--html report.html` writes a single file with no outside requests. File paths in it open in your editor at the right line (VS Code, Cursor, Windsurf, Zed, WebStorm or IDEA, picked at the top of the page). Each level shows where its points went by category, there's a filter for issues, and with `--save` history the score trend is drawn under the header. `repocheckup diff main --html diff.html` does the same for a comparison.
+`--html report.html` writes a single file with no outside requests. File paths in it open in your editor at the right line (VS Code, Cursor, Windsurf, Zed, WebStorm or IDEA, picked at the top of the page). Each level shows where its points went by category, there's a filter for issues, and with `--save` history the score trend is drawn under the header. `doctor-project diff main --html diff.html` does the same for a comparison.
 
 ### A folder of projects
 
 Point it at a folder that holds several projects and it checks each one, then sums them up:
 
 ```bash
-npx repocheckup ~/code/company --html company.html
+npx doctor-project ~/code/company --html company.html
 ```
 
 You get a table of scores, the vulnerable packages with the projects that have them (one upgrade plan for all of them), and the problems several projects share, with counts as ranges: `6–238 list queries without a limit`. With `--html` there's a summary page and a report for each project next to it.
@@ -446,7 +446,7 @@ Git worktrees and folders starting with `_` are skipped, and a second clone of t
 
 ### Turning checks off
 
-Some findings are fine for your project: generated code, a vendored library, a dev tool you really do need at runtime. Say so in `repocheckup.config.json`:
+Some findings are fine for your project: generated code, a vendored library, a dev tool you really do need at runtime. Say so in `doctor-project.config.json`:
 
 ```json
 {
@@ -482,10 +482,10 @@ It won't measure on a busy machine (under 2 GB free or CPU over 85%) and stops a
 
 ## Pull requests
 
-`repocheckup diff` checks out the base into a temporary git worktree (borrowing your installed `node_modules`), runs the same checks there and shows what changed:
+`doctor-project diff` checks out the base into a temporary git worktree (borrowing your installed `node_modules`), runs the same checks there and shows what changed:
 
 ```
-  🩺 RepoCheckup  my-app compared with origin/main
+  🩺 Doctor Project  my-app compared with origin/main
 
   Health  84 → 81  ↓ 3
   Project     80 → 76  ↓ 4
@@ -510,7 +510,7 @@ permissions:
   pull-requests: write
 
 jobs:
-  repocheckup:
+  doctor-project:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -518,7 +518,7 @@ jobs:
         with:
           node-version: 22
       - run: npm ci
-      - uses: Rin-Boro/repocheckup@v1
+      - uses: Rin-Boro/doctor-project@v1
         with:
           fail-on-drop: 3 # fail if the PR costs more than 3 points
           min-score: 60
@@ -531,8 +531,8 @@ Install dependencies first: unused and circular dependency checks need them. Out
 A project with 238 queries to paginate won't fix them in one go, and a report that's red every time stops being read. Accept what's there now:
 
 ```bash
-npx repocheckup baseline
-git add repocheckup.baseline.json
+npx doctor-project baseline
+git add doctor-project.baseline.json
 ```
 
 From then on every run says what's new and what got fixed since, and `--fail-on-new` fails CI only on problems that weren't there before. Line numbers and counts in messages are ignored when comparing, so an edit above an old problem doesn't make it new. Run `baseline` again to accept the current state.
@@ -540,7 +540,7 @@ From then on every run says what's new and what got fixed since, and `--fail-on-
 ### Badge
 
 ```bash
-npx repocheckup --quick --badge .github/health.json
+npx doctor-project --quick --badge .github/health.json
 ```
 
 Commit the file (or let a scheduled workflow do it) and point shields.io at it:
@@ -551,12 +551,12 @@ Commit the file (or let a scheduled workflow do it) and point shields.io at it:
 
 ## Agents
 
-repocheckup runs as an MCP server, so a coding agent can check its own work, ask where a new file goes and clean up the servers it started.
+doctor-project runs as an MCP server, so a coding agent can check its own work, ask where a new file goes and clean up the servers it started.
 
 Claude Code:
 
 ```bash
-claude mcp add repocheckup -- npx -y repocheckup mcp
+claude mcp add doctor-project -- npx -y doctor-project mcp
 ```
 
 Cursor, Windsurf and others (`mcp.json`):
@@ -564,7 +564,7 @@ Cursor, Windsurf and others (`mcp.json`):
 ```json
 {
   "mcpServers": {
-    "repocheckup": { "command": "npx", "args": ["-y", "repocheckup", "mcp"] }
+    "doctor-project": { "command": "npx", "args": ["-y", "doctor-project", "mcp"] }
   }
 }
 ```
@@ -581,12 +581,12 @@ Cursor, Windsurf and others (`mcp.json`):
 A few lines in `AGENTS.md` or `CLAUDE.md` make the agent actually use it:
 
 ```md
-- Before creating a component or hook, ask repocheckup `structure` where it goes.
-- After a task, run repocheckup `diff` and fix whatever got worse.
-- Stop the dev servers you started; check with repocheckup `machine`.
+- Before creating a component or hook, ask doctor-project `structure` where it goes.
+- After a task, run doctor-project `diff` and fix whatever got worse.
+- Stop the dev servers you started; check with doctor-project `machine`.
 ```
 
-Without MCP, `npx repocheckup --json` and `npx repocheckup diff --json` give the same data.
+Without MCP, `npx doctor-project --json` and `npx doctor-project diff --json` give the same data.
 
 ## Score
 

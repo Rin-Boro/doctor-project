@@ -88,7 +88,7 @@ function nodeVersion(ctx: Context): Fix[] {
     {
       id: 'lockfile',
       title: `Pin Node ${major} in .nvmrc`,
-      preview: [`+ .nvmrc: ${major}   (the version running repocheckup now)`],
+      preview: [`+ .nvmrc: ${major}   (the version running doctor-project now)`],
       safe: true,
       apply: async () => writeFileSync(join(ctx.root, '.nvmrc'), `${major}\n`),
     },

@@ -4,7 +4,7 @@ import { count, GUESS, t, tr } from '../i18n.js';
 import type { CheckOutcome, Level } from '../types.js';
 
 // the action finds its own comment by this line and edits it instead of adding a new one
-export const MARKER = '<!-- repocheckup -->';
+export const MARKER = '<!-- doctor-project -->';
 
 const LEVELS: [Level, string][] = [
   ['project', 'Project'],
@@ -41,7 +41,7 @@ function details(checks: CheckOutcome[]): string[] {
 }
 
 export function renderMarkdown(report: Report): string {
-  const out = [MARKER, `## 🩺 RepoCheckup: ${report.score}/100`, ''];
+  const out = [MARKER, `## 🩺 Doctor Project: ${report.score}/100`, ''];
   out.push(`| | ${t('Score')} |`, '|---|---|');
   for (const [level, name] of LEVELS) if (report.levels[level] != null) out.push(`| ${t(name)} | ${report.levels[level]} |`);
   out.push('');
@@ -67,7 +67,7 @@ export function renderMarkdown(report: Report): string {
 }
 
 export function renderDiffMarkdown(d: Diff): string {
-  const out = [MARKER, `## 🩺 RepoCheckup: ${d.after.score}/100 ${arrow(d.delta)}`.trimEnd(), ''];
+  const out = [MARKER, `## 🩺 Doctor Project: ${d.after.score}/100 ${arrow(d.delta)}`.trimEnd(), ''];
   out.push(`Compared with \`${d.base}\`.`, '');
   out.push(`| | ${esc(d.base)} | ${t('This branch')} | |`, '|---|---|---|---|');
   out.push(`| **Health** | ${d.before.score} | **${d.after.score}** | ${arrow(d.delta)} |`);
