@@ -19,6 +19,7 @@ import * as structure from './checks/structure.js';
 import * as supabase from './checks/supabase.js';
 import type { Comparison } from './baseline.js';
 import { CONFIG_FILE } from './config.js';
+import { canIsolate, runIsolated } from './isolate.js';
 import { createContext, matcher, type Context } from './context.js';
 import * as machine from './machine/checks.js';
 import * as repo from './repo/checks.js';
@@ -117,7 +118,7 @@ export interface Report {
   baseline?: Comparison;
 }
 
-async function runCheck(check: Check, ctx: Context): Promise<CheckOutcome> {
+export async function runCheck(check: Check, ctx: Context): Promise<CheckOutcome> {
   const start = performance.now();
   try {
     const result = await check.run(ctx);
@@ -185,7 +186,16 @@ export async function diagnose(
   const all = opts.checks ?? [...CHECKS, ...(withMachine ? MACHINE_CHECKS : [])];
   const off = (c: Check) => ctx.config.checks?.[c.id] === 'off';
   const selected = all.filter((c) => !(ctx.quick && c.slow) && (opts.measure || !c.measure) && !off(c));
-  const checks = await Promise.all(selected.filter((c) => !c.measure).map((c) => runCheck(c, ctx)));
+  const regular = selected.filter((c) => !c.measure);
+  // the built-in list goes through a watched worker; a hung check costs one line in the report, not the whole run
+  const checks =
+    !opts.checks && canIsolate()
+      ? await runIsolated(
+          root,
+          regular.map((c) => c.id),
+          { quick: ctx.quick, meta: (id) => regular.find((c) => c.id === id)! },
+        )
+      : await Promise.all(regular.map((c) => runCheck(c, ctx)));
   // one at a time and after everything else, so nothing competes with them for CPU
   for (const c of selected.filter((c) => c.measure)) checks.push(await runCheck(c, ctx));
   for (const c of all.filter(off)) {

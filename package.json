@@ -42,7 +42,6 @@
     "cac": "^7.1.1",
     "jscpd": "^5.4.3",
     "knip": "^6.56.2",
-    "madge": "^8.0.0",
     "picocolors": "^1.1.1",
     "picomatch": "^4.0.7",
     "typescript": "^5.9.3",

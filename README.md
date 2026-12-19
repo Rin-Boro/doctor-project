@@ -96,7 +96,7 @@ Each recommendation shows how many points it brings back, and they're sorted so 
 - branches already merged into main, locally and on origin
 - Dependabot or Renovate, once the repo has a remote
 
-Under the hood it uses [knip](https://knip.dev), [madge](https://github.com/pahen/madge) and [jscpd](https://jscpd.dev), so the results are what those tools would tell you, just in one place and with a score. Unused dependencies and code are only checked once `node_modules` is installed: without it knip can't load your tool configs and reports nearly everything as unused. For a published library, whatever its `exports` entry re-exports counts as public API, not dead code.
+Under the hood it uses [knip](https://knip.dev) and [jscpd](https://jscpd.dev), and builds the import graph itself with the TypeScript resolver (aliases come from the nearest tsconfig, so each app of a monorepo gets its own), so the results are what those tools would tell you, just in one place and with a score. Unused dependencies and code are only checked once `node_modules` is installed: without it knip can't load your tool configs and reports nearly everything as unused. For a published library, whatever its `exports` entry re-exports counts as public API, not dead code.
 
 ## Project structure
 
@@ -287,7 +287,8 @@ Images over 300 KB or wider than 3840px can be compressed in place (`○`): same
 ## Options
 
 ```
-repodoctor [dir]
+repodoctor [dir]          a project, or a folder of projects
+repodoctor baseline [dir] accept what's found now; later runs report what's new
 repodoctor diff [base]    compare with a branch or commit (main by default)
 repodoctor fix [dir]      apply the fixes that need no judgement (--yes, --dry-run)
 repodoctor init [dir]     infer structure rules (--print to preview, --force to overwrite)
@@ -300,12 +301,16 @@ repodoctor mcp            MCP server over stdio, for coding agents
   --json           machine-readable report
   --md             markdown, for PR comments and job summaries
   --min-score <n>  exit with code 1 below this score
+  --fail-on-new    exit with code 1 on problems not in the baseline
+  --timings        how long each check took
   --measure        run build, tests and the dev server: time, memory, and whether they work at all
   --save           keep the result in .repodoctor/history.json and show the trend next time
   --badge <file>   write a shields.io endpoint JSON with the score
   --html <file>    write the report as one HTML page, to open in a browser or keep as a CI artifact
   --no-machine     leave this computer's processes out of the score (automatic when CI is set)
 ```
+
+Checks run in a worker thread that's watched: if one gets stuck in synchronous code for 45 seconds (a runaway regex on a strange file, say), it's stopped, the rest run again one at a time, and the report says which check was skipped instead of hanging.
 
 ### HTML report
 

@@ -14,7 +14,7 @@ import { machineCommand } from './machine/command.js';
 import { serve } from './mcp.js';
 import { renderDiffHtml, renderHtml, renderWorkspaceHtml } from './reporters/html.js';
 import { badge, renderDiffMarkdown, renderMarkdown } from './reporters/markdown.js';
-import { renderDiff, renderTerminal, renderWorkspace } from './reporters/terminal.js';
+import { renderDiff, renderTerminal, renderTimings, renderWorkspace } from './reporters/terminal.js';
 import * as layout from './structure/checks.js';
 import { inferStructure } from './structure/infer.js';
 import { checkWorkspace, isWorkspace } from './workspace.js';
@@ -31,6 +31,7 @@ cli
   .option('--html <file>', 'Write the report as a single HTML page')
   .option('--quick', 'Skip slow checks (outdated dependencies)')
   .option('-v, --verbose', 'Show every issue found')
+  .option('--timings', 'Show how long each check took')
   .option('--all', 'Show all recommendations')
   .option('--min-score <n>', 'Exit with code 1 if the score is lower')
   .option('--fail-on-new', `Exit with code 1 if there are problems not in ${BASELINE_FILE}`)
@@ -61,6 +62,7 @@ cli
       process.stdout.write(renderMarkdown(report));
     } else {
       console.log(renderTerminal(report, { verbose: opts.verbose, top: opts.all ? Infinity : 5, trend: trendOf(history, report.score) }));
+      if (opts.timings) console.log(renderTimings(report));
     }
 
     const min = Number(opts.minScore);

@@ -187,3 +187,14 @@ export function renderWorkspace(ws: Workspace, opts: { reports?: string } = {}):
   out.push(pc.dim(`  checked in ${(ws.ms / 1000).toFixed(1)}s`), '');
   return out.join('\n');
 }
+
+// checks run side by side, so these add up to more than the total
+export function renderTimings(report: Report): string {
+  const list = [...report.checks].sort((a, b) => b.ms - a.ms).filter((c) => c.ms >= 100);
+  const out = [`  ${pc.bold('Timings')} ${pc.dim(`checks run side by side; ${(report.ms / 1000).toFixed(1)}s in all`)}`];
+  for (const c of list.slice(0, 15)) {
+    const s = (c.ms / 1000).toFixed(1).padStart(6);
+    out.push(`    ${c.ms > 10_000 ? pc.yellow(s) : s}s  ${c.id}`);
+  }
+  return [...out, ''].join('\n');
+}

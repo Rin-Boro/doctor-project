@@ -123,7 +123,7 @@ function compare(base: string, before: Report, after: Report): Diff {
 
 export async function diff(root: string, opts: { base?: string; quick?: boolean } = {}): Promise<Diff> {
   const base = await resolveBase(root, opts.base);
-  // one after the other: knip, madge and jscpd twice at once are heavy. Machine checks would compare the same computer
+  // one after the other: knip, the import graph and jscpd twice at once are heavy. Machine checks would compare the same computer
   const before = await diagnoseAt(root, base, opts);
   const after = await diagnose(root, { quick: opts.quick, machine: false });
   return compare(base, before, after);
