@@ -236,7 +236,9 @@ export const tests: Check = {
       return {
         status: 'warn',
         summary: `${plural(testFiles.length, 'test file')}, but no "test" script`,
-        advice: 'Add a "test" script to package.json so CI and teammates can run the tests',
+        advice: testFiles.some((f) => /_test\.[cm]?[jt]sx?$/.test(f))
+          ? 'Add a "test" script that runs `deno test` too, so the Deno tests run in CI'
+          : 'Add a "test" script to package.json so CI and teammates can run the tests',
         minutes: 2,
         score: 0.7,
       };

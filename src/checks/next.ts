@@ -1,7 +1,7 @@
 import ts from 'typescript';
 import { projectDeps, readText, type Context } from '../context.js';
 import type { Check, Issue } from '../types.js';
-import { plural } from '../util.js';
+import { hasDirective, plural } from '../util.js';
 import { appFiles, at, parse, walk } from './code.js';
 
 const APP_PAGE = /(^|\/)app\/(.*\/)?page\.[jt]sx?$/;
@@ -22,7 +22,7 @@ const exportsName = (sf: ts.SourceFile, names: RegExp) =>
         : s.declarationList.declarations.some((d) => ts.isIdentifier(d.name) && names.test(d.name.text))),
   ) || sf.statements.some((s) => ts.isExportDeclaration(s) && names.test(s.getText(sf)));
 
-const useClient = (text: string) => /^(\s*\/\/[^\n]*\n|\s*\/\*[\s\S]*?\*\/)*\s*['"]use client['"]/.test(text);
+const useClient = (text: string) => hasDirective(text, 'use client');
 
 export const nextPractices: Check = {
   id: 'nextjs',

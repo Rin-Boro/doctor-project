@@ -68,6 +68,19 @@ export const gitignore: Check = {
   },
 };
 
+const PUBLIC_VAR = /^(export\s+)?(VITE|NEXT_PUBLIC|NUXT_PUBLIC|PUBLIC|EXPO_PUBLIC|REACT_APP|GATSBY|VUE_APP)_\w*\s*=/;
+
+function publicOnly(ctx: Context, file: string): boolean {
+  let text: string;
+  try {
+    text = readFileSync(join(ctx.root, file), 'utf8');
+  } catch {
+    return false;
+  }
+  const vars = text.split(/\r?\n/).filter((l) => l.trim() && !l.trim().startsWith('#'));
+  return vars.length > 0 && vars.every((l) => PUBLIC_VAR.test(l.trim()));
+}
+
 export const committedEnv: Check = {
   id: 'committed-env',
   level: 'repo',
@@ -80,6 +93,19 @@ export const committedEnv: Check = {
     const issues: Issue[] = env.map((f) => ({ message: 'env file in git', file: f }));
     if (modules) issues.push({ message: 'node_modules is committed' });
     if (!issues.length) return { status: 'ok', summary: 'No .env files or node_modules in git' };
+    // VITE_*, NEXT_PUBLIC_* and the like end up in the browser bundle anyway; nothing in them is secret
+    const exposed = env.filter((f) => !publicOnly(ctx, f));
+    if (env.length && !exposed.length && !modules) {
+      return {
+        status: 'warn',
+        summary: `${plural(env.length, '.env file')} in git, only public client variables`,
+        issues,
+        advice: `Keep ${list(env)} out of git anyway: the next variable added to it may be a secret. Commit an .env.example instead`,
+        command: `git rm --cached ${env.join(' ')}`,
+        minutes: 5,
+        score: 0.7,
+      };
+    }
     return {
       status: env.length ? 'error' : 'warn',
       summary: env.length ? `${plural(env.length, '.env file')} committed to git` : 'node_modules committed to git',

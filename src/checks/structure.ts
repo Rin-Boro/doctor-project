@@ -1,4 +1,4 @@
-import { installed, sourceFiles, TEST_RE } from '../context.js';
+import { installed, sourceFiles } from '../context.js';
 import { importGraph, jscpd, knip } from '../engines.js';
 import type { Check } from '../types.js';
 import { plural } from '../util.js';
@@ -68,7 +68,7 @@ export const deadCode: Check = {
     const report = await knip(ctx);
     if (!report) return { status: 'skip', summary: 'Could not analyze unused code' };
 
-    const files = report.files.filter((f) => !TEST_RE.test(f));
+    const files = report.files;
     const exports = report.exports;
     if (!files.length && !exports.length) return { status: 'ok', summary: 'No unused files or exports' };
 
@@ -83,12 +83,9 @@ export const deadCode: Check = {
         ...exports.map((e) => ({ message: `unused export ${e.name}`, file: e.line ? `${e.file}:${e.line}` : e.file })),
       ],
       advice: files.length ? `Delete ${plural(files.length, 'unused file')}` : undefined,
-      // a handful is easy to look over before deleting; a long list goes through knip
-      command: !files.length
-        ? undefined
-        : files.length <= 3
-          ? `${ctx.git ? 'git rm' : 'rm'} ${files.join(' ')}`
-          : 'npx knip --fix --fix-type files --allow-remove-files',
+      // a handful is easy to look over; a long list goes through fix, which shows it first.
+      // Not knip --fix: without the entries added here it would delete Deno tests and scripts
+      command: !files.length ? undefined : files.length <= 3 ? `${ctx.git ? 'git rm' : 'rm'} ${files.join(' ')}` : 'npx repodoctor fix',
       minutes: files.length ? 3 + files.length : 0,
       score: Math.max(0, 1 - files.length * 0.05 - exports.length * 0.01),
     };

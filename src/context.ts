@@ -298,7 +298,8 @@ export function once<T>(ctx: Context, key: string, fn: () => Promise<T>): Promis
 }
 
 const SOURCE_RE = /\.(m|c)?(j|t)sx?$/;
-export const TEST_RE = /(\.|\/)(test|spec)\.(m|c)?(j|t)sx?$|(^|\/)(__tests__|test|tests|test-d|e2e)\/|\.test-d\.tsx?$/;
+// x.test.ts, x.spec.ts, and Deno's x_test.ts
+export const TEST_RE = /(\.|\/|_)(test|spec)\.(m|c)?(j|t)sx?$|(^|\/)(__tests__|test|tests|test-d|e2e)\/|\.test-d\.tsx?$/;
 
 export function sourceFiles(ctx: Context): string[] {
   return ctx.files.filter((f) => SOURCE_RE.test(f) && !f.endsWith('.d.ts'));

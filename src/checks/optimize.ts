@@ -2,12 +2,12 @@ import { posix } from 'node:path';
 import ts from 'typescript';
 import { projectDeps, readText, type Context } from '../context.js';
 import type { Check, Issue } from '../types.js';
-import { list, plural } from '../util.js';
+import { hasDirective, list, plural } from '../util.js';
 import { appFiles, at, calleeName, parse, walk } from './code.js';
 
 const major = (v?: string) => Number(v?.replace(/^[^\d]*/, '').split('.')[0]) || 0;
 const isClientFile = (file: string, text: string) =>
-  /^(\s*\/\/[^\n]*\n|\s*\/\*[\s\S]*?\*\/)*\s*['"]use client['"]/.test(text) || (!/(^|\/)app\//.test(file) && /\.[jt]sx$/.test(file));
+  hasDirective(text, 'use client') || (!/(^|\/)app\//.test(file) && /\.[jt]sx$/.test(file));
 const react = (ctx: Context) => 'react' in projectDeps(ctx);
 
 // --- heavy libraries pulled into the first load ---------------------------------

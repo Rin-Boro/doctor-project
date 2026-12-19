@@ -128,6 +128,9 @@ function entropy(s: string): number {
 export function looksRandom(value: string): boolean {
   // MY_SERVICE_TOKEN is the name of a variable, not its value
   if (/^[A-Z][A-Z0-9_]*$/.test(value)) return false;
+  // check-db-1523-token: words and numbers joined by dashes, a fixture name rather than a key
+  const parts = value.split(/[-_.]/);
+  if (parts.length >= 3 && parts.every((p) => p.length <= 8)) return false;
   return value.length >= 16 && /\d/.test(value) && /[a-zA-Z]/.test(value) && !/\s/.test(value) && entropy(value) >= 3.5;
 }
 

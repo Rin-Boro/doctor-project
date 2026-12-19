@@ -1,7 +1,9 @@
 import { afterAll, describe, expect, it } from 'vitest';
 import * as quality from '../src/checks/quality.js';
 import * as security from '../src/checks/security.js';
+import * as hygiene from '../src/checks/hygiene.js';
 import * as structure from '../src/checks/structure.js';
+import * as repo from '../src/repo/checks.js';
 import { createContext } from '../src/context.js';
 import { diagnose } from '../src/doctor.js';
 import { cleanup, fixture } from './helpers.js';
@@ -103,5 +105,41 @@ describe('private keys', () => {
     });
     const [c] = await run(root, security.secrets);
     expect(c.issues!.map((i) => i.file)).toEqual(['src/key.ts:1']);
+  });
+
+  it('counts Deno tests and standalone scripts as used, and skips docs', async () => {
+    const root = fixture(
+      {
+        'package.json': { name: 'app', private: true, type: 'module' },
+        'src/index.ts': "import { add } from './math.js';\nconsole.log(add(1, 2));\n",
+        'src/math.ts': 'export const add = (a: number, b: number) => a + b;\n',
+        'supabase/functions/_shared/fmt.ts': 'export const fmt = (s: string) => s.trim();\n',
+        'supabase/functions/_shared/fmt_test.ts': "import { fmt } from './fmt.ts';\nif (fmt(' a ') !== 'a') throw new Error();\n",
+        'scripts/import.ts': "import { add } from '../src/math.js';\nconsole.log(add(2, 2));\n",
+        'docs/repro/probe.ts': 'console.log(1);\n',
+        'src/old.ts': 'export const old = 1;\n',
+      },
+      { installed: true },
+    );
+    const [c] = await run(root, structure.deadCode);
+    expect(c.issues!.filter((i) => i.message === 'unused file').map((i) => i.file)).toEqual(['src/old.ts']);
+  }, 120_000);
+
+  it('reads fixture names as names, a public-only .env as public, and docs as docs', async () => {
+    const root = fixture(
+      {
+        'package.json': { name: 'app', private: true },
+        '.env': '# client\nVITE_SUPABASE_URL=https://x.supabase.co\nVITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_abc\n',
+        'scripts/probe.mjs': "const sql = `select 1 where token = 'check-db-1523-token'`;\nexport default sql;\n",
+        'docs/qa/stress.cjs': "fetch('http://localhost:8142/api');\n",
+        'src/main.ts': 'export {};\n',
+      },
+      { git: true, force: ['.env'] },
+    );
+    const [secret, env, left] = await run(root, security.secrets, repo.committedEnv, hygiene.leftovers);
+    expect(secret.status).toBe('ok');
+    expect(env.status).toBe('warn');
+    expect(env.summary).toBe('1 .env file in git, only public client variables');
+    expect(left.status).toBe('ok');
   });
 });

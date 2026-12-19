@@ -16,7 +16,7 @@ export function parse(ctx: Context, file: string): ts.SourceFile | null {
 }
 
 export const appFiles = (ctx: Context) =>
-  sourceFiles(ctx).filter((f) => !TEST_RE.test(f) && !/(^|\/)(scripts|seed|migrations?|e2e)\//.test(f));
+  sourceFiles(ctx).filter((f) => !TEST_RE.test(f) && !/(^|\/)(scripts|seed|migrations?|e2e|docs)\//.test(f));
 
 export const lineOf = (sf: ts.SourceFile, node: ts.Node) => sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1;
 export const at = (sf: ts.SourceFile, node: ts.Node) => `${sf.fileName}:${lineOf(sf, node)}`;
@@ -337,7 +337,8 @@ function unbounded(call: ts.CallExpression, sf: ts.SourceFile): string | undefin
       ? undefined
       : `${receiver}.from(${call.arguments[0]?.getText(sf) ?? ''}) without .limit()`;
   }
-  if (method === 'select' && /^supabase\.from\(/.test(receiver)) {
+  // .delete().eq(...).select() returns the rows it changed, not a list
+  if (method === 'select' && /^supabase\.from\(/.test(receiver) && !/\.(insert|update|upsert|delete)\(/.test(receiver)) {
     const chain = chainCalls(call);
     return chain.some((c) => /^(range|limit|single|maybeSingle)$/.test(c)) || hasKey(call.arguments[1], /^(count|head)$/)
       ? undefined

@@ -95,12 +95,16 @@ export const e = () => User.find().limit(10);
 export const f = () => db.select().from(users);
 export const g = () => db.select().from(users).limit(5);
 export const h = () => LESSONS.find((l) => l.id === 1);
+export const i = () => supabase.from('spaces').select('*');
+export const j = (id: string) => supabase.from('acl').delete().eq('id', id).select('id');
+export const k = () => supabase.from('acl').insert({ a: 1 }).select();
 declare const User: any;
+declare const supabase: any;
 `,
       },
       code.pagination,
     );
-    expect(c.issues!.map((i) => i.file)).toEqual(['src/q.ts:4', 'src/q.ts:7', 'src/q.ts:9']);
+    expect(c.issues!.map((i) => i.file)).toEqual(['src/q.ts:4', 'src/q.ts:7', 'src/q.ts:9', 'src/q.ts:12']);
   });
 });
 

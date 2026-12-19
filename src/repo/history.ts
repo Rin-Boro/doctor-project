@@ -190,15 +190,25 @@ export const mergedBranches: Check = {
       ...mergedLocal.map((b) => ({ message: `${b} is merged into ${local}` })),
       ...mergedRemote.map((b) => ({ message: `${b} is merged into ${remote}` })),
     ];
+    // hundreds of names make a command nobody reads before running; the next check offers the rest
+    const BATCH = 20;
     const commands = [
-      mergedLocal.length && `git branch -d ${mergedLocal.join(' ')}`,
-      mergedRemote.length && `git push origin --delete ${mergedRemote.map((b) => b.slice(7)).join(' ')}`,
+      mergedLocal.length && `git branch -d ${mergedLocal.slice(0, BATCH).join(' ')}`,
+      mergedRemote.length &&
+        `git push origin --delete ${mergedRemote
+          .slice(0, BATCH)
+          .map((b) => b.slice(7))
+          .join(' ')}`,
     ].filter(Boolean);
+    const more = mergedLocal.length > BATCH || mergedRemote.length > BATCH;
     return {
       status: total >= 5 ? 'warn' : 'ok',
       summary: `${plural(total, 'merged branch')} not deleted${mergedRemote.length ? `, ${mergedRemote.length} on origin` : ''}`,
       issues,
-      advice: total >= 5 ? `Delete merged branches: ${list([...mergedLocal, ...mergedRemote], 4)}` : undefined,
+      advice:
+        total >= 5
+          ? `Delete merged branches: ${list([...mergedLocal, ...mergedRemote], 4)}${more ? ` (the command covers ${BATCH} at a time)` : ''}`
+          : undefined,
       command: commands.join(' && '),
       minutes: 2,
       score: total >= 5 ? 0.6 : 0.9,

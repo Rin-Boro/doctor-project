@@ -1,9 +1,9 @@
 import madge from 'madge';
 import { createRequire } from 'node:module';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { once, publicEntries, sourceFiles, type Context } from './context.js';
+import { once, publicEntries, sourceFiles, TEST_RE, type Context } from './context.js';
 import { run } from './exec.js';
 
 const require = createRequire(import.meta.url);
@@ -42,12 +42,32 @@ interface KnipRawIssue {
   types?: KnipItem[];
 }
 
+const KNIP_CONFIGS = ['knip.json', 'knip.jsonc', '.knip.json', '.knip.jsonc', 'knip.ts', 'knip.js', 'knip.config.ts', 'knip.config.js'];
+const EXT = '{js,mjs,cjs,jsx,ts,tsx,mts,cts}';
+
+// knip's defaults miss Deno tests (x_test.ts) and scripts run on their own (deno run scripts/x.ts, node deploy/y.mjs)
+function knipDefaults(ctx: Context): string | undefined {
+  if (ctx.pkg?.knip || KNIP_CONFIGS.some((f) => existsSync(join(ctx.root, f)))) return undefined;
+  const dir = mkdtempSync(join(tmpdir(), 'repodoctor-knip-'));
+  const file = join(dir, 'knip.json');
+  writeFileSync(
+    file,
+    JSON.stringify({
+      entry: [`{index,cli,main}.${EXT}!`, `src/{index,cli,main}.${EXT}!`, `**/*_test.${EXT}`, `{scripts,deploy,bin,tools}/**/*.${EXT}`],
+      ignore: ['docs/**'],
+    }),
+  );
+  return file;
+}
+
 export function knip(ctx: Context): Promise<KnipReport | null> {
   return once(ctx, 'knip', async () => {
-    const r = await run(process.execPath, [binOf('knip', 'bin/knip.js'), '--reporter', 'json', '--no-progress', '--no-exit-code'], {
-      cwd: ctx.root,
-      timeout: 120_000,
-    });
+    const config = knipDefaults(ctx);
+    const r = await run(
+      process.execPath,
+      [binOf('knip', 'bin/knip.js'), ...(config ? ['--config', config] : []), '--reporter', 'json', '--no-progress', '--no-exit-code'],
+      { cwd: ctx.root, timeout: 120_000 },
+    ).finally(() => config && rmSync(dirname(config), { recursive: true, force: true }));
     const start = r.stdout.indexOf('{');
     if (start < 0) return null;
     let raw: { files?: string[]; issues?: KnipRawIssue[] };
@@ -66,7 +86,7 @@ export function knip(ctx: Context): Promise<KnipReport | null> {
       for (const item of issue.exports ?? []) report.exports.push({ name: item.name, file: issue.file, line: item.line });
       for (const item of issue.types ?? []) report.exports.push({ name: item.name, file: issue.file, line: item.line });
     }
-    report.files = [...files].map((f) => f.replace(/\\/g, '/')).filter((f) => !ctx.ignored(f));
+    report.files = [...files].map((f) => f.replace(/\\/g, '/')).filter((f) => !ctx.ignored(f) && !TEST_RE.test(f));
     for (const key of ['dependencies', 'devDependencies', 'unlisted', 'exports'] as const) {
       report[key] = report[key].filter((d) => !ctx.ignored(d.file)) as never;
     }

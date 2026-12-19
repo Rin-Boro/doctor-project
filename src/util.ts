@@ -45,3 +45,21 @@ export function parseJsonc<T = any>(text: string): T | null {
     return null;
   }
 }
+
+// 'use client' at the top of a file, after any comments. Not a regex: one over many /* */ blocks backtracks for minutes
+export function hasDirective(text: string, name: string): boolean {
+  let i = text.charCodeAt(0) === 0xfeff ? 1 : 0;
+  for (;;) {
+    while (i < text.length && /\s/.test(text[i])) i++;
+    if (text.startsWith('//', i)) {
+      const end = text.indexOf('\n', i);
+      if (end < 0) return false;
+      i = end + 1;
+    } else if (text.startsWith('/*', i)) {
+      const end = text.indexOf('*/', i + 2);
+      if (end < 0) return false;
+      i = end + 2;
+    } else break;
+  }
+  return text.startsWith(`'${name}'`, i) || text.startsWith(`"${name}"`, i);
+}
