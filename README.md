@@ -37,6 +37,34 @@ npx repocheckup
 
 Each recommendation shows how many points it brings back, and they're sorted so the cheapest wins come first.
 
+## Why repocheckup
+
+- **One report instead of a dozen tools.** Unused code and dependencies, import cycles, duplicates, outdated and deprecated packages, vulnerabilities, secrets, structure, performance: knip, jscpd, `npm audit`, the TypeScript checker and its own checks run side by side and end up in one list with one score.
+- **It says what to do, not just what's wrong.** Every recommendation comes with the command to run and the points it brings back, cheapest first, plus an estimate of how long the whole cleanup takes. A major update comes with its migration guide.
+- **It fixes the boring part.** `repocheckup fix` adds what's missing to `.gitignore`, removes unused dependencies, moves vulnerable packages to a fixed version without a major jump, moves misplaced files and rewrites their imports. Everything lands in `git diff`, nothing is committed for you.
+- **It knows your stack.** Next.js, React, NestJS, Vite, Prisma, Supabase, GraphQL, Deno and monorepos get checks of their own: `"use client"` pages, render loops, N+1 queries, tables without row level security, list queries without a limit.
+- **It looks past the code.** Secrets that were deleted but still sit in git history; node processes nobody stopped, ports they hold, gigabytes of forgotten `node_modules`, caches and Docker images on your machine.
+- **Made for working with AI agents.** An MCP server lets an agent check its own work and ask where a new file goes, and a Claude Code hook stops the dev servers a session left running.
+- **Fits into CI without turning it red.** The GitHub Action comments on a pull request with what it made better or worse, and a baseline lets an old project fail only on new problems.
+- **Nothing to sign up for.** It runs locally with `npx`, needs no config, and your code never leaves the machine; only the package registry is asked about versions and advisories.
+- **Honest about guesses.** Findings that come from reading code patterns are marked `≈`, and structure rules are taken from how your project is already laid out.
+
+Works on Windows, macOS and Linux; reports in English or Russian.
+
+## Install
+
+Needs Node 22 or newer. Nothing to install to try it:
+
+```bash
+npx repocheckup
+```
+
+To pin the version for the team and CI:
+
+```bash
+npm install --save-dev repocheckup
+```
+
 ## What it checks
 
 **Project**
@@ -75,6 +103,16 @@ Each recommendation shows how many points it brings back, and they're sorted so 
 - Next.js: pages and layouts that are `"use client"` as a whole, `<img>` instead of `next/image`, no metadata in the root layout, dynamic pages without `generateMetadata`
 - Next.js pages nothing links to: no `href`, `router.push`, `redirect` or link in markdown points at them
 
+**Repository**
+
+- secrets in code (AWS, GitHub, Stripe, OpenAI/Anthropic keys, private keys, hardcoded passwords)
+- `.env` or `node_modules` committed
+- `.gitignore`, large files in git
+- README, LICENSE, CI
+- secrets in git history: keys committed once and deleted later are still in every clone (the newest 5000 commits; skipped with `--quick`)
+- branches already merged into main, locally and on origin
+- Dependabot or Renovate, once the repo has a remote
+
 **Machine**
 
 - node processes left behind: their parent is gone, the same dev server started twice, or running for over a day
@@ -85,16 +123,6 @@ Each recommendation shows how many points it brings back, and they're sorted so 
 - old Node versions in fnm, nvm, nvm-windows and Volta (older patches of a major you have a newer one of)
 - git worktrees nobody touched for two weeks
 - `.next/cache` and `node_modules/.cache` over 500 MB in projects you're working on
-
-**Repository**
-
-- secrets in code (AWS, GitHub, Stripe, OpenAI/Anthropic keys, private keys, hardcoded passwords)
-- `.env` or `node_modules` committed
-- `.gitignore`, large files in git
-- README, LICENSE, CI
-- secrets in git history: keys committed once and deleted later are still in every clone (the newest 5000 commits; skipped with `--quick`)
-- branches already merged into main, locally and on origin
-- Dependabot or Renovate, once the repo has a remote
 
 Under the hood it uses [knip](https://knip.dev) and [jscpd](https://jscpd.dev), and builds the import graph itself with the TypeScript resolver (aliases come from the nearest tsconfig, so each app of a monorepo gets its own), so the results are what those tools would tell you, just in one place and with a score. Unused dependencies and code are only checked once `node_modules` is installed: without it knip can't load your tool configs and reports nearly everything as unused. For a published library, whatever its `exports` entry re-exports counts as public API, not dead code.
 
@@ -292,34 +320,102 @@ Images over 300 KB or wider than 3840px can be compressed in place (`○`): same
 
 Vulnerable packages are moved to the first fixed release on the same major (the same minor before 1.0), so nothing should break. One you list in `package.json` gets its version changed there, keeping `^` or `~`. A nested one is refreshed in the lockfile as far as its parents allow: `npm update <names>`, `yarn up -R` on yarn 2+, and on yarn 1, which has no such command, its `yarn.lock` entries are dropped and resolved again. pnpm keeps nested versions in place, so there it's an override scoped to the vulnerable line, and you pick it (`○`). A package whose fix only exists in a new major is listed and left to you.
 
-`fix` refuses to run with uncommitted changes, so everything it did is right there in `git diff`.
+`fix` refuses to run with uncommitted changes, so everything it did is right there in `git diff` (`--allow-dirty` if you know what you're doing).
 
-## Options
+## Commands
 
 ```
-repocheckup [dir]          a project, or a folder of projects
-repocheckup baseline [dir] accept what's found now; later runs report what's new
-repocheckup diff [base]    compare with a branch or commit (main by default)
-repocheckup fix [dir]      apply the fixes that need no judgement (--yes, --dry-run)
-repocheckup init [dir]     infer structure rules (--print to preview, --force to overwrite)
-repocheckup machine [dir]  abandoned node processes and forgotten node_modules (--clean, --json)
-repocheckup mcp            MCP server over stdio, for coding agents
+repocheckup [dir]              check a project, or a folder of projects
+repocheckup baseline [dir]     accept what's found now; later runs report what's new
+repocheckup diff [base]        compare with a branch or commit (origin/main or main by default)
+repocheckup fix [dir]          apply the fixes that need no judgement
+repocheckup init [dir]         infer structure rules and write repocheckup.config.json
+repocheckup machine [dir]      abandoned node processes, ports, forgotten node_modules, caches
+repocheckup port <ports...>    what holds a port, and stop it
+repocheckup notify [dir]       stay in the background and notify about processes, memory, new vulnerabilities
+repocheckup hook <action>      install | uninstall | status: clean up after Claude Code sessions
+repocheckup session-cleanup    stop what the current agent session left running (the hook runs it)
+repocheckup mcp                MCP server over stdio, for coding agents
+```
 
-  --quick          skip slow checks (outdated dependencies and the audit hit the registry)
+Every command takes `--lang <en|ru>` (the system language by default, `REPOCHECKUP_LANG` works too), `-h` for help and `-V` for the version.
+
+**Checking a project**
+
+```
+  --quick          skip slow checks: registry lookups, deprecated APIs, git history
   -v, --verbose    list every issue, not just the summary
   --all            show all recommendations, not the top 5
   --json           machine-readable report
   --md             markdown, for PR comments and job summaries
+  --html <file>    write the report as one HTML page, to open in a browser or keep as a CI artifact
   --min-score <n>  exit with code 1 below this score
   --fail-on-new    exit with code 1 on problems not in the baseline
   --timings        how long each check took
   --measure        run build, tests and the dev server: time, memory, and whether they work at all
   --save           keep the result in .repocheckup/history.json and show the trend next time
   --badge <file>   write a shields.io endpoint JSON with the score
-  --html <file>    write the report as one HTML page, to open in a browser or keep as a CI artifact
   --no-machine     leave this computer's processes out of the score (automatic when CI is set)
-  --lang <en|ru>   report language, the system one by default (REPOCHECKUP_LANG works too)
 ```
+
+`baseline` takes `--quick` too.
+
+**diff**
+
+```
+  --dir <dir>         project folder, the current one by default
+  --quick             skip slow checks
+  --fail-on-drop <n>  exit with code 1 if the score drops by more than n
+  --min-score <n>     exit with code 1 below this score
+  --json, --md        machine-readable or markdown output
+  --html <file>       also write the comparison as an HTML page
+```
+
+**fix**
+
+```
+  --yes          apply the fixes picked by default without asking
+  --dry-run      only show what would change
+  --allow-dirty  run even with uncommitted changes
+  --json         print the planned fixes as JSON
+```
+
+**init**
+
+```
+  --print  print the config instead of writing it
+  --force  overwrite an existing config
+```
+
+**machine**
+
+```
+  --clean               pick what to stop or delete
+  --yes                 with --clean, stop abandoned processes without asking (needs --older-than)
+  --older-than <age>    only count processes older than this: 30m, 2h, 1d
+  --watch               live view of CPU, memory, programs and servers
+  --interval <seconds>  how often --watch refreshes (3 by default)
+  --all-servers         list every listening port, not just dev servers
+  --no-modules          skip the node_modules search
+  --no-caches           skip caches, Docker, old Node versions and worktrees
+  --json                machine-readable output
+```
+
+**port, notify, hook, session-cleanup**
+
+```
+  port --kill               stop a node process on the port without asking
+  port --json               machine-readable output
+  notify --interval <s>     how often to look (60 by default)
+  notify --no-deps          only processes and memory, no daily project checks
+  notify --test             show one notification and exit
+  hook install --project    this project's .claude/settings.json instead of your user settings
+  session-cleanup --dry-run       only list what would be stopped
+  session-cleanup --keep <names>  comma-separated labels or projects to leave running
+  session-cleanup --json          machine-readable output
+```
+
+## Details
 
 The terminal, HTML and markdown reports come in English or Russian. `--json` is always English, since scripts and agents read it. Text from outside, like advisory titles from the registry, stays as it came.
 

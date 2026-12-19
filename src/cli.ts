@@ -34,13 +34,13 @@ cli
   .option('--save', 'Add the result to .repocheckup/history.json and show the trend')
   .option('--badge <file>', 'Write a shields.io endpoint JSON with the score')
   .option('--html <file>', 'Write the report as a single HTML page')
-  .option('--quick', 'Skip slow checks (outdated dependencies)')
+  .option('--quick', 'Skip slow checks: registry lookups, deprecated APIs, git history')
   .option('-v, --verbose', 'Show every issue found')
   .option('--timings', 'Show how long each check took')
   .option('--all', 'Show all recommendations')
   .option('--min-score <n>', 'Exit with code 1 if the score is lower')
   .option('--fail-on-new', `Exit with code 1 if there are problems not in ${BASELINE_FILE}`)
-  .option('--measure', 'Run the build and test scripts to time them and record peak memory')
+  .option('--measure', 'Run build, tests and the dev server: time, peak memory, and whether they work')
   .option('--no-machine', 'Leave out node processes running on this computer (off in CI anyway)')
   .action(async (dir: string | undefined, opts) => {
     const root = resolve(dir ?? '.');
@@ -196,8 +196,8 @@ cli
 
 cli
   .command('port <...ports>', 'Show what holds a port and offer to stop it')
-  .option('--kill', 'stop it without asking (node processes only)')
-  .option('--json', 'machine-readable output')
+  .option('--kill', 'Stop it without asking (node processes only)')
+  .option('--json', 'Print the result as JSON')
   .action(async (ports: string[], opts) => {
     const { portCommand } = await import('./machine/port.js');
     await portCommand(ports.map(String), opts);
@@ -208,9 +208,9 @@ cli
     'notify [dir]',
     'Stay in the background: notifications about abandoned node processes, low memory, and new vulnerabilities or deprecations in the projects in dir',
   )
-  .option('--no-deps', 'only processes and memory, no daily project checks')
-  .option('--interval <seconds>', 'how often to look', { default: '60' })
-  .option('--test', 'show one notification and exit')
+  .option('--no-deps', 'Only processes and memory, no daily project checks')
+  .option('--interval <seconds>', 'How often to look', { default: '60' })
+  .option('--test', 'Show one notification and exit')
   .action(async (dir: string | undefined, opts) => {
     const { notifyCommand } = await import('./machine/notify.js');
     await notifyCommand({ ...opts, dir });
@@ -260,6 +260,7 @@ cli
     }
   });
 
-cli.help();
-cli.version(version);
+// cac prints "(default: true)" for every --no-* flag, which reads as if the flag were on
+cli.help((sections) => sections.map((s) => ({ ...s, body: s.body.replace(/ \(default: true\)/g, '') })));
+cli.version(version, '-V, --version');
 cli.parse();
