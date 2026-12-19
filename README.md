@@ -269,6 +269,10 @@ Some findings need no judgement. `repodoctor fix` takes care of those:
   ● Create .env.example with 1 variable
   ● Remove 1 unused dependency
       $ npm uninstall left-pad
+  ● Update vite to fixed versions in package.json
+      "vite": "^5.4.1" → "^5.4.21"  (critical)
+      $ npm install
+      Not fixed without a major upgrade: vitest 3.2.7
   ○ Delete 2 unused files
   ○ Move src/pages/Card.tsx to src/components/Card.tsx
       imports updated in 4 files: src/app.tsx, src/pages/Home.tsx, ...
@@ -281,6 +285,8 @@ You pick what to apply; `●` are picked by default, `○` (deleting files, movi
 Moving a file rewrites every import of it: relative paths, tsconfig aliases like `@/`, `.js` specifiers for `.ts` files, `vi.mock` and dynamic imports, and the moved file's own imports. It's a `git mv`, so history follows the file.
 
 Images over 300 KB or wider than 3840px can be compressed in place (`○`): same file names and formats, so nothing in the code changes, oversized ones scaled down to 3840px, PNGs palettized, JPEGs through mozjpeg. A file is only replaced when that saves at least 5%, and the original is kept in `.repodoctor/originals/` (added to `.gitignore`). It uses the project's own `sharp`, which Next.js projects already have. SVGs with editor metadata go through `svgo`.
+
+Vulnerable packages are moved to the first fixed release on the same major (the same minor before 1.0), so nothing should break. One you list in `package.json` gets its version changed there, keeping `^` or `~`. A nested one is refreshed in the lockfile as far as its parents allow: `npm update <names>`, `yarn up -R` on yarn 2+, and on yarn 1, which has no such command, its `yarn.lock` entries are dropped and resolved again. pnpm keeps nested versions in place, so there it's an override scoped to the vulnerable line, and you pick it (`○`). A package whose fix only exists in a new major is listed and left to you.
 
 `fix` refuses to run with uncommitted changes, so everything it did is right there in `git diff`.
 

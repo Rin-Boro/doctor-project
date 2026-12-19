@@ -18,7 +18,23 @@ export interface Vulnerability {
   direct: boolean;
   // the fix needs a major upgrade of something you depend on
   major?: boolean;
+  // the versions the advisories cover, and the ones in the lockfile
+  range?: string;
+  installed?: string[];
+  // npm knows which package of yours to update to get rid of it
+  fixedBy?: string;
 }
+
+// several advisories on one package: any of their ranges makes a version vulnerable
+function merge(prev: Vulnerability, v: Vulnerability) {
+  prev.severity = worse(prev.severity, v.severity);
+  prev.prod ||= v.prod;
+  if (v.range && !prev.range?.split(' || ').includes(v.range)) prev.range = prev.range ? `${prev.range} || ${v.range}` : v.range;
+  prev.installed = [...new Set([...(prev.installed ?? []), ...(v.installed ?? [])])];
+}
+
+const versionsIn = (findings: unknown): string[] =>
+  Array.isArray(findings) ? [...new Set(findings.map((f) => f?.version).filter((x): x is string => typeof x === 'string'))] : [];
 
 const sev = (s: unknown): Severity => {
   const v = String(s ?? '').toLowerCase();
@@ -50,9 +66,10 @@ function json(text: string): any {
 }
 
 // npm 7+: { vulnerabilities: { name: { severity, isDirect, via, fixAvailable } } }
-export function parseNpm(text: string): Vulnerability[] | null {
+export function parseNpm(text: string, lock?: { packages?: Record<string, { version?: string }> }): Vulnerability[] | null {
   const r = json(text);
   if (!r?.vulnerabilities) return null;
+  const at = (node: string) => lock?.packages?.[node]?.version;
   return Object.entries<any>(r.vulnerabilities).map(([name, v]) => {
     const advisory = (v.via ?? []).find((x: unknown) => typeof x === 'object') as { title?: string; url?: string } | undefined;
     const through = (v.via ?? []).filter((x: unknown) => typeof x === 'string');
@@ -64,6 +81,9 @@ export function parseNpm(text: string): Vulnerability[] | null {
       prod: true,
       direct: Boolean(v.isDirect),
       major: typeof v.fixAvailable === 'object' ? Boolean(v.fixAvailable.isSemVerMajor) : v.fixAvailable === false ? undefined : false,
+      range: typeof v.range === 'string' ? v.range : undefined,
+      installed: [...new Set<string>((v.nodes ?? []).map(at).filter(Boolean))],
+      fixedBy: typeof v.fixAvailable === 'object' && !v.fixAvailable.isSemVerMajor ? v.fixAvailable.name : undefined,
     };
   });
 }
@@ -83,8 +103,15 @@ export function parseAdvisories(text: string, directNames: Set<string>): Vulnera
       url: a.url,
       prod: true,
       direct: directNames.has(name),
+      range: a.vulnerable_versions,
+      installed: versionsIn(a.findings),
     };
-    if (!prev || ORDER.indexOf(v.severity) < ORDER.indexOf(prev.severity)) byName.set(name, v);
+    if (!prev) byName.set(name, v);
+    else {
+      // the worst advisory names the package; the ranges and versions of all of them count
+      if (ORDER.indexOf(v.severity) < ORDER.indexOf(prev.severity)) [prev.title, prev.url] = [v.title, v.url];
+      merge(prev, v);
+    }
   }
   return [...byName.values()];
 }
@@ -105,18 +132,26 @@ export function parseYarn(text: string, directNames: Set<string>): Vulnerability
         url: a.url,
         prod: !row.data.resolution?.dev,
         direct: directNames.has(a.module_name),
+        range: a.vulnerable_versions,
+        installed: versionsIn(a.findings),
       };
     } else if (row.value && row.children) {
       const c = row.children;
-      v = { name: row.value, severity: sev(c.Severity), title: c.Issue ?? '', url: c.URL, prod: true, direct: directNames.has(row.value) };
+      v = {
+        name: row.value,
+        severity: sev(c.Severity),
+        title: c.Issue ?? '',
+        url: c.URL,
+        prod: true,
+        direct: directNames.has(row.value),
+        range: c['Vulnerable Versions'],
+        installed: Array.isArray(c['Tree Versions']) ? c['Tree Versions'] : [],
+      };
     }
     if (!v) continue;
     const prev = byName.get(v.name);
     if (!prev) byName.set(v.name, v);
-    else {
-      prev.severity = worse(prev.severity, v.severity);
-      prev.prod ||= v.prod;
-    }
+    else merge(prev, v);
   }
   return [...byName.values()];
 }
@@ -144,7 +179,13 @@ export function audit(ctx: Context): Promise<AuditResult | { skip: string }> {
         run('npm', ['audit', '--json'], { cwd, ...OPTS }),
         run('npm', ['audit', '--omit=dev', '--json'], { cwd, ...OPTS }),
       ]);
-      const vulns = parseNpm(all.stdout);
+      let lock;
+      try {
+        lock = JSON.parse(
+          readFileSync(join(cwd, existsSync(join(cwd, 'package-lock.json')) ? 'package-lock.json' : 'npm-shrinkwrap.json'), 'utf8'),
+        );
+      } catch {}
+      const vulns = parseNpm(all.stdout, lock);
       if (!vulns) return offline;
       const inProd = new Set(Object.keys(json(prod.stdout)?.vulnerabilities ?? {}));
       for (const v of vulns) v.prod = inProd.has(v.name);
@@ -234,7 +275,8 @@ export const vulnerabilities: Check = {
         status === 'ok'
           ? undefined
           : `Update vulnerable dependencies, starting with ${critical.name} (${critical.severity}${critical.prod ? ', in production' : ''})`,
-      command: r.command || undefined,
+      // fix moves each package only as far as its fixed release; a plain upgrade moves everything
+      command: ['npm', 'pnpm', 'yarn'].includes(ctx.pm) ? 'npx repodoctor fix' : r.command || undefined,
       minutes: 10 + Math.min(vulns.length, 10) * 3,
       score: status === 'error' ? Math.max(0, 0.3 - prodSevere * 0.05) : status === 'warn' ? 0.6 : 0.9,
     };

@@ -11,6 +11,7 @@ import { misplaced } from '../structure/checks.js';
 import { list, plural } from '../util.js';
 import { imageFixes } from './images.js';
 import { Mover } from './move.js';
+import { vulnFixes } from './vulns.js';
 
 export interface Fix {
   id: string;
@@ -209,6 +210,7 @@ export async function planFixes(ctx: Context): Promise<Fix[]> {
     ...lockfiles(ctx),
     ...(await devTools(ctx)),
     ...(await unusedDeps(ctx)),
+    ...(await vulnFixes(ctx)),
     ...placement(ctx),
     ...imageFixes(ctx),
   ];
