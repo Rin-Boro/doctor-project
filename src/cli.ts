@@ -5,6 +5,7 @@ import cac from 'cac';
 import pc from 'picocolors';
 import { BASELINE_FILE, compare, readBaseline, writeBaseline } from './baseline.js';
 import { CONFIG_FILE } from './config.js';
+import { detectLang, setLang } from './i18n.js';
 import { createContext } from './context.js';
 import { diff } from './diff.js';
 import { diagnose } from './doctor.js';
@@ -21,6 +22,10 @@ import { checkWorkspace, isWorkspace } from './workspace.js';
 
 const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 const cli = cac('repodoctor');
+// before any command runs: every reporter reads it
+const langAt = process.argv.findIndex((a) => a === '--lang' || a.startsWith('--lang='));
+setLang(detectLang(langAt < 0 ? undefined : (process.argv[langAt].split('=')[1] ?? process.argv[langAt + 1])));
+cli.option('--lang <lang>', 'Report language: en or ru (by default the system language)');
 
 cli
   .command('[dir]', 'Check project health; a folder of projects gets a summary of all of them')

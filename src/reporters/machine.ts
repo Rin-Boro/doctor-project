@@ -5,6 +5,7 @@ import type { Junk } from '../machine/junk.js';
 import type { StaleProject } from '../machine/modules.js';
 import type { Server } from '../machine/servers.js';
 import { ago, bunch, type NodeApp } from '../machine/scan.js';
+import { lang, ru, t, tr } from '../i18n.js';
 import { bytes } from '../util.js';
 
 const QUIET = new Set(['agent', 'editor', 'service', 'mcp']);
@@ -19,9 +20,13 @@ function cut(s: string, n: number) {
 
 export function since(ms: number): string {
   const days = Math.floor(ms / 86_400_000);
-  if (days < 60) return `${days} days`;
-  if (days < 730) return `${Math.floor(days / 30)} months`;
-  return `${Math.floor(days / 365)} years`;
+  const [n, one, few, many, en] =
+    days < 60
+      ? [days, 'день', 'дня', 'дней', 'days']
+      : days < 730
+        ? [Math.floor(days / 30), 'месяц', 'месяца', 'месяцев', 'months']
+        : [Math.floor(days / 365), 'год', 'года', 'лет', 'years'];
+  return lang() === 'ru' ? `${n} ${ru(n, one, few, many)}` : `${n} ${en}`;
 }
 
 export interface MachineExtras {
@@ -37,13 +42,13 @@ export function renderMachine(
   modules: { root: string; stale: StaleProject[] } | null,
   extras: MachineExtras = {},
 ): string {
-  const out: string[] = ['', `  ${pc.bold('🩺 RepoDoctor')}  machine`, ''];
+  const out: string[] = ['', `  ${pc.bold('🩺 RepoDoctor')}  ${t('machine')}`, ''];
   const total = apps.reduce((s, a) => s + a.rss, 0);
   const flagged = apps.filter((a) => a.reasons.length);
 
-  if (!apps.length) out.push(`  ${pc.bold('Node processes')}  ${pc.green('none running')}`, '');
+  if (!apps.length) out.push(`  ${pc.bold(t('Node processes'))}  ${pc.green(t('none running'))}`, '');
   else {
-    out.push(`  ${pc.bold('Node processes')}  ${apps.length} running, ${bytes(total)}`);
+    out.push(`  ${pc.bold(t('Node processes'))}  ${t('{n} running', { n: apps.length })}, ${bytes(total)}`);
     const rows = bunch(apps).map((b) => ({
       app: b.first,
       cells: [
@@ -58,8 +63,8 @@ export function renderMachine(
     const widths = rows[0].cells.map((_, i) => Math.max(...rows.map((r) => r.cells[i].length)));
     for (const { app, cells } of rows) {
       const text = cells.map((c, i) => (i === 0 || i >= 3 ? c.padStart(widths[i]) : pad(c, widths[i]))).join('  ');
-      const quiet = [QUIET.has(app.kind) ? app.kind : '', app.via ? `via ${app.via}` : ''].filter(Boolean).join(', ');
-      const note = app.reasons.length ? pc.red(app.reasons.join(', ')) : quiet && pc.dim(quiet);
+      const quiet = [QUIET.has(app.kind) ? app.kind : '', app.via ? `${t('via')} ${app.via}` : ''].filter(Boolean).join(', ');
+      const note = app.reasons.length ? pc.red(app.reasons.map(tr).join(', ')) : quiet && pc.dim(quiet);
       const mark = app.reasons.length ? pc.red('✗') : ' ';
       const line = `    ${mark} ${text}${note ? `  ${note}` : ''}`;
       out.push(QUIET.has(app.kind) && !app.reasons.length ? pc.dim(line) : line);
@@ -72,10 +77,12 @@ export function renderMachine(
     const shown = list.filter(
       (s) => s.kind === 'dev' || (extras.allServers && s.kind === 'app') || (extras.allServers && s.kind === 'system'),
     );
-    out.push(`  ${pc.bold('Servers')}  ${shown.length ? `${shown.length} listening` : pc.green('no dev servers running')}`);
+    out.push(
+      `  ${pc.bold(t('Servers'))}  ${shown.length ? t('{n} listening', { n: shown.length }) : pc.green(t('no dev servers running'))}`,
+    );
     const width = Math.max(0, ...shown.map((s) => Math.min(s.label.length, 44)));
     for (const s of shown) {
-      const net = s.exposed ? pc.yellow('reachable from the network') : pc.dim('this computer only');
+      const net = s.exposed ? pc.yellow(t('reachable from the network')) : pc.dim(t('this computer only'));
       out.push(`    ${pc.cyan(`:${s.port}`.padEnd(7))} ${pad(cut(s.label, 44), width)}  ${pc.dim(`${s.process} ${s.pid}`)}  ${net}`);
     }
     if (!extras.allServers) {
@@ -89,23 +96,28 @@ export function renderMachine(
       const system = list.filter((s) => s.kind === 'system').length;
       if (others.size || system) {
         const names = [...others].map(([name, o]) => `${name}${o.ports > 1 ? ` ×${o.ports}` : ''}${o.exposed ? '*' : ''}`);
-        out.push(pc.dim(`    also listening: ${[...names, system ? `${system} system ports` : ''].filter(Boolean).join(', ')}`));
-        if ([...others.values()].some((o) => o.exposed)) out.push(pc.dim('    * reachable from the network. All of them: --all-servers'));
-        else out.push(pc.dim('    all of them: --all-servers'));
+        out.push(
+          pc.dim(
+            `    ${t('also listening')}: ${[...names, system ? t('{n} system ports', { n: system }) : ''].filter(Boolean).join(', ')}`,
+          ),
+        );
+        if ([...others.values()].some((o) => o.exposed))
+          out.push(pc.dim(`    * ${t('reachable from the network')}. ${t('All of them')}: --all-servers`));
+        else out.push(pc.dim(`    ${t('all of them')}: --all-servers`));
       }
     }
     out.push('');
   }
 
   if (modules) {
-    const where = pc.dim(`in ${modules.root}, untouched for 30+ days`);
-    if (!modules.stale.length) out.push(`  ${pc.bold('Forgotten node_modules')}  ${pc.green('none')} ${where}`, '');
+    const where = pc.dim(t('in {root}, untouched for 30+ days', { root: modules.root }));
+    if (!modules.stale.length) out.push(`  ${pc.bold(t('Forgotten node_modules'))}  ${pc.green(t('none'))} ${where}`, '');
     else {
       const size = modules.stale.reduce((s, p) => s + p.bytes, 0);
-      out.push(`  ${pc.bold('Forgotten node_modules')}  ${bytes(size)} ${where}`);
+      out.push(`  ${pc.bold(t('Forgotten node_modules'))}  ${bytes(size)} ${where}`);
       const width = Math.max(...modules.stale.map((p) => p.name.length));
       for (const p of modules.stale) {
-        out.push(`      ${pad(p.name, width)}  ${bytes(p.bytes).padStart(8)}  ${pc.dim(`${since(now - p.lastActive)} ago`)}`);
+        out.push(`      ${pad(p.name, width)}  ${bytes(p.bytes).padStart(8)}  ${pc.dim(t('{t} ago', { t: since(now - p.lastActive) }))}`);
       }
       out.push('');
     }
@@ -113,34 +125,34 @@ export function renderMachine(
 
   if (extras.caches?.length) {
     const size = extras.caches.reduce((s, c) => s + c.bytes, 0);
-    out.push(`  ${pc.bold('Package caches')}  ${bytes(size)} ${pc.dim('safe to clear, installs download again what they need')}`);
+    out.push(`  ${pc.bold(t('Package caches'))}  ${bytes(size)} ${pc.dim(t('safe to clear, installs download again what they need'))}`);
     const width = Math.max(...extras.caches.map((c) => c.tool.length));
     for (const c of extras.caches) {
       const how = c.command ? pc.cyan(`$ ${c.command}`) : pc.dim(c.dirs.join(', '));
       out.push(`      ${pad(c.tool, width)}  ${bytes(c.bytes).padStart(8)}  ${how}`);
     }
-    out.push(pc.dim('      machine --clean or --watch clears them'));
+    out.push(pc.dim(`      ${t('machine --clean or --watch clears them')}`));
     out.push('');
   }
 
   for (const j of extras.junk ?? []) {
-    out.push(`  ${pc.bold(j.title)}  ${j.bytes ? bytes(j.bytes) : ''}`);
-    for (const line of j.lines) out.push(`      ${line}`);
+    out.push(`  ${pc.bold(tr(j.title))}  ${j.bytes ? bytes(j.bytes) : ''}`);
+    for (const line of j.lines) out.push(`      ${tr(line)}`);
     if (j.command) out.push(`      ${pc.cyan(`$ ${j.command}`)}`);
-    if (j.note) out.push(pc.dim(`      ${j.note}`));
-    if (j.dirs?.length) out.push(pc.dim('      machine --clean deletes them'));
+    if (j.note) out.push(pc.dim(`      ${tr(j.note)}`));
+    if (j.dirs?.length) out.push(pc.dim(`      ${t('machine --clean deletes them')}`));
     out.push('');
   }
 
   const ram = flagged.reduce((s, a) => s + a.rss, 0);
   const disk = modules?.stale.reduce((s, p) => s + p.bytes, 0) ?? 0;
   if (flagged.length || disk) {
-    const parts = [ram && `${bytes(ram)} of RAM`, disk && `${bytes(disk)} of disk`].filter(Boolean);
-    out.push(`  Can free ${pc.bold(parts.join(' and '))}`);
+    const parts = [ram && t('{b} of RAM', { b: bytes(ram) }), disk && t('{b} of disk', { b: bytes(disk) })].filter(Boolean);
+    out.push(`  ${t('Can free')} ${pc.bold(parts.join(` ${t('and')} `))}`);
     out.push(`    ${pc.cyan('$ npx repodoctor machine --clean')}`, '');
-    out.push(pc.dim('  Live view with CPU, memory and what to close: npx repodoctor machine --watch'), '');
+    out.push(pc.dim(`  ${t('Live view with CPU, memory and what to close')}: npx repodoctor machine --watch`), '');
   } else {
-    out.push(`  ${pc.green('Nothing abandoned. Nice.')}`, '');
+    out.push(`  ${pc.green(t('Nothing abandoned. Nice.'))}`, '');
   }
   return out.join('\n');
 }

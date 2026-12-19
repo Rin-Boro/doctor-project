@@ -105,7 +105,7 @@ export const nodeVersion: Check = {
     if (!issues.length)
       return { status: 'ok', summary: `Node ${list([...new Set(found.flatMap((p) => p.majors))].map(String))} is supported` };
     return {
-      status: dead ? 'warn' : 'ok',
+      status: 'warn',
       summary: dead
         ? `Node past end of life in ${list(issues.filter((i) => i.message.includes('no security')).map((i) => i.file!))}`
         : 'Node support ends soon',

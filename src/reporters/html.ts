@@ -6,6 +6,7 @@ import type { Entry } from '../history.js';
 import { categoryScores } from '../score.js';
 import type { Category, CheckOutcome, Issue, Level } from '../types.js';
 import type { Workspace } from '../workspace.js';
+import { count, lang, t, tr } from '../i18n.js';
 import { duration } from './terminal.js';
 
 const LEVELS: [Level, string][] = [
@@ -42,7 +43,7 @@ function fileLink(path: string, line?: string, label = line ? `${path}:${line}` 
 }
 
 function linkify(text: string): string {
-  return esc(text).replace(PATH_RE, (m, pre: string, path: string, line?: string) =>
+  return esc(tr(text)).replace(PATH_RE, (m, pre: string, path: string, line?: string) =>
     path.includes('/') || /\.(json|[mc]?[jt]sx?)$/.test(path) ? `${pre}${fileLink(path, line, m.slice(pre.length))}` : m,
   );
 }
@@ -59,10 +60,10 @@ function issueItem(i: Issue): string {
 function ring(score: number): string {
   const r = 52;
   const len = 2 * Math.PI * r;
-  return `<svg viewBox="0 0 120 120" width="120" height="120" class="ring ${tone(score)}" role="img" aria-label="Health ${score} of 100">
+  return `<svg viewBox="0 0 120 120" width="120" height="120" class="ring ${tone(score)}" role="img" aria-label="${t('Health')} ${score} ${t('of 100')}">
   <circle cx="60" cy="60" r="${r}" class="track"/>
   <circle cx="60" cy="60" r="${r}" class="value" stroke-dasharray="${((score / 100) * len).toFixed(1)} ${len.toFixed(1)}" transform="rotate(-90 60 60)"/>
-  <text x="60" y="58" class="num">${score}</text><text x="60" y="78" class="of">of 100</text>
+  <text x="60" y="58" class="num">${score}</text><text x="60" y="78" class="of">${t('of 100')}</text>
 </svg>`;
 }
 
@@ -92,7 +93,7 @@ function categories(level: Level, checks: CheckOutcome[]): string {
   const rows = categoryScores(level, checks).map((c) => {
     const pct = (c.earned / c.max) * 100;
     const lost = Math.round(c.max - c.earned);
-    return `<div class="cat" title="${Math.round(c.earned)} of ${Math.round(c.max)} points"><span>${CATEGORY_NAMES[c.category]}</span><span class="bar"><span class="fill ${tone(pct)}" style="width:${pct.toFixed(0)}%"></span></span><span class="lost">${lost >= 1 ? `−${lost}` : '✓'}</span></div>`;
+    return `<div class="cat" title="${Math.round(c.earned)} of ${Math.round(c.max)} points"><span>${t(CATEGORY_NAMES[c.category])}</span><span class="bar"><span class="fill ${tone(pct)}" style="width:${pct.toFixed(0)}%"></span></span><span class="lost">${lost >= 1 ? `−${lost}` : '✓'}</span></div>`;
   });
   return rows.length ? `<div class="cats">${rows.join('')}</div>` : '';
 }
@@ -109,15 +110,15 @@ function check(c: CheckOutcome): string {
 }
 
 function recommendations(list: Recommendation[], minutes: number): string {
-  if (!list.length) return '<section><h2>Nothing to fix</h2></section>';
+  if (!list.length) return `<section><h2>${t('Nothing to fix')}</h2></section>`;
   const items = list.map((r) => {
     const gain = r.gain >= 1 ? `+${Math.round(r.gain)}` : r.gain > 0 ? '+&lt;1' : '';
     const cmd = r.command
-      ? `<pre><code>${esc(r.command)}</code><button type="button" class="copy" data-cmd="${esc(r.command)}">Copy</button></pre>`
+      ? `<pre><code>${esc(r.command)}</code><button type="button" class="copy" data-cmd="${esc(r.command)}">${t('Copy')}</button></pre>`
       : '';
-    return `<li><div class="rec"><span>${linkify(r.text)}</span>${gain ? `<span class="gain" title="points back for this level">${gain}</span>` : ''}</div>${cmd}</li>`;
+    return `<li><div class="rec"><span>${linkify(r.text)}</span>${gain ? `<span class="gain" title="${t('points back for this level')}">${gain}</span>` : ''}</div>${cmd}</li>`;
   });
-  return `<section><h2>Recommendations <span class="muted score">about ${duration(minutes)} of work</span></h2><ol class="recs">${items.join('\n')}</ol></section>`;
+  return `<section><h2>${t('Recommendations')} <span class="muted score">${t('about {t} of work', { t: duration(minutes) })}</span></h2><ol class="recs">${items.join('\n')}</ol></section>`;
 }
 
 const EDITORS: [string, string][] = [
@@ -272,7 +273,7 @@ document.addEventListener('click', (e) => {
 function page(title: string, root: string, body: string, generated: Date): string {
   const date = generated.toISOString().slice(0, 16).replace('T', ' ');
   return `<!DOCTYPE html>
-<html lang="en">
+<html lang="${lang()}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -284,17 +285,17 @@ function page(title: string, root: string, body: string, generated: Date): strin
 ${body}
 <footer>repodoctor · ${date}</footer>
 </main>
-<script>${SCRIPT}</script>
+<script>${SCRIPT.replace("'Copied'", JSON.stringify(t('Copied'))).replace("'Copy'", JSON.stringify(t('Copy')))}</script>
 </body>
 </html>
 `;
 }
 
 const editorPicker = () =>
-  `<label>Open files in <select id="editor">${EDITORS.map(([v, n]) => `<option value="${v}">${n}</option>`).join('')}</select></label>`;
+  `<label>${t('Open files in')} <select id="editor">${EDITORS.map(([v, n]) => `<option value="${v}">${n}</option>`).join('')}</select></label>`;
 
 function baselineSection(b: Comparison): string {
-  const head = `<h2>Since baseline <span class="muted score">${esc(b.since)}: ${b.added.length ? `<span class="poor">${b.added.length} new</span>` : '<span class="good">nothing new</span>'}, ${b.fixed} fixed, ${b.known} known</span></h2>`;
+  const head = `<h2>${t('Since baseline')} <span class="muted score">${esc(b.since)}: ${b.added.length ? `<span class="poor">${count(b.added.length, 'new')}</span>` : `<span class="good">${t('nothing new')}</span>`}, ${count(b.fixed, 'fixed')}, ${count(b.known, 'known')}</span></h2>`;
   if (!b.added.length) return `<section>${head}</section>`;
   const items = b.added
     .slice(0, MAX_ISSUES)
@@ -316,7 +317,7 @@ export function renderHtml(report: Report, opts: { history?: Entry[]; generated?
         .map(check)
         .join('\n');
       return `<section class="level">
-  <h2>${name} <span class="score ${tone(score)}">${score}</span></h2>
+  <h2>${t(name)} <span class="score ${tone(score)}">${score}</span></h2>
   ${categories(l, report.checks)}
   <ul class="checks">${list}</ul>
 </section>`;
@@ -324,7 +325,7 @@ export function renderHtml(report: Report, opts: { history?: Entry[]; generated?
     .join('\n');
 
   const pills = present.map(
-    ([l, name]) => `<span class="pill">${name} <b class="${tone(report.levels[l]!)}">${report.levels[l]}</b></span>`,
+    ([l, name]) => `<span class="pill">${t(name)} <b class="${tone(report.levels[l]!)}">${report.levels[l]}</b></span>`,
   );
   const body = `<header>
   ${ring(report.score)}
@@ -339,12 +340,12 @@ export function renderHtml(report: Report, opts: { history?: Entry[]; generated?
 ${report.baseline ? baselineSection(report.baseline) : ''}
 ${recommendations(report.recommendations, report.minutes)}
 <div class="toolbar">
-  <input id="search" type="search" placeholder="Filter by file, package or word" aria-label="Filter">
-  <label><input id="problems" type="checkbox"> Only problems</label>
+  <input id="search" type="search" placeholder="${t('Filter by file, package or word')}" aria-label="${t('Filter')}">
+  <label><input id="problems" type="checkbox"> ${t('Only problems')}</label>
   ${editorPicker()}
 </div>
 ${levels}
-<p class="muted" style="text-align:center">Checked in ${(report.ms / 1000).toFixed(1)}s</p>`;
+<p class="muted" style="text-align:center">${t('Checked in')} ${(report.ms / 1000).toFixed(1)}${t('s')}</p>`;
   return page(`${report.name}: health ${report.score}/100`, report.root, body, now);
 }
 
@@ -353,35 +354,35 @@ export function renderDiffHtml(d: Diff, generated = new Date()): string {
   const rows = LEVELS.filter(([l]) => d.before.levels[l] != null || d.after.levels[l] != null).map(([l, name]) => {
     const a = d.before.levels[l];
     const b = d.after.levels[l];
-    return `<tr><td>${name}</td><td>${a ?? '–'}</td><td><b>${b ?? '–'}</b></td><td>${a != null && b != null ? arrow(b - a) : ''}</td></tr>`;
+    return `<tr><td>${t(name)}</td><td>${a ?? '–'}</td><td><b>${b ?? '–'}</b></td><td>${a != null && b != null ? arrow(b - a) : ''}</td></tr>`;
   });
   const change = (c: Diff['worse'][number]) =>
-    `<li class="check" data-status="${c.after.status}"><span class="mark ${c.after.status}">${MARKS[c.after.status]}</span><span class="summary">${linkify(c.after.summary)} <span class="muted">(was: ${linkify(c.before.summary)})</span></span></li>`;
+    `<li class="check" data-status="${c.after.status}"><span class="mark ${c.after.status}">${MARKS[c.after.status]}</span><span class="summary">${linkify(c.after.summary)} <span class="muted">(${t('was')}: ${linkify(c.before.summary)})</span></span></li>`;
   const issues = (list: Issue[], open: boolean) =>
-    `<details${open ? ' open' : ''}><summary><span class="summary">${list.length} ${list.length === 1 ? 'issue' : 'issues'}</span></summary><ul class="issues">${list.slice(0, MAX_ISSUES).map(issueItem).join('')}</ul></details>`;
+    `<details${open ? ' open' : ''}><summary><span class="summary">${count(list.length, 'issue')}</span></summary><ul class="issues">${list.slice(0, MAX_ISSUES).map(issueItem).join('')}</ul></details>`;
 
   const sections: string[] = [];
   if (d.worse.length || d.added.length) {
-    sections.push(`<section><h2>Got worse</h2>
+    sections.push(`<section><h2>${t('Got worse')}</h2>
   ${d.worse.length ? `<ul class="checks">${d.worse.map(change).join('')}</ul>` : ''}
-  ${d.added.length ? `<h3>New issues</h3>${issues(d.added, true)}` : ''}
+  ${d.added.length ? `<h3>${t('New issues')}</h3>${issues(d.added, true)}` : ''}
 </section>`);
   }
   if (d.better.length || d.fixed.length) {
-    sections.push(`<section><h2>Got better</h2>
+    sections.push(`<section><h2>${t('Got better')}</h2>
   ${d.better.length ? `<ul class="checks">${d.better.map(change).join('')}</ul>` : ''}
-  ${d.fixed.length ? `<h3>Fixed issues</h3>${issues(d.fixed, false)}` : ''}
+  ${d.fixed.length ? `<h3>${t('Fixed issues')}</h3>${issues(d.fixed, false)}` : ''}
 </section>`);
   }
-  if (!sections.length) sections.push('<section><h2>No changes in health</h2></section>');
+  if (!sections.length) sections.push(`<section><h2>${t('No changes in health')}</h2></section>`);
 
   const body = `<header>
   ${ring(d.after.score)}
   <div>
     <h1>${esc(d.after.name)} ${arrow(d.delta)}</h1>
-    <div class="stack">compared with <code>${esc(d.base)}</code></div>
-    <table><tr><th></th><th>${esc(d.base)}</th><th>This branch</th><th></th></tr>
-    <tr><td>Health</td><td>${d.before.score}</td><td><b>${d.after.score}</b></td><td>${arrow(d.delta)}</td></tr>${rows.join('')}</table>
+    <div class="stack">${t('compared with')} <code>${esc(d.base)}</code></div>
+    <table><tr><th></th><th>${esc(d.base)}</th><th>${t('This branch')}</th><th></th></tr>
+    <tr><td>${t('Health')}</td><td>${d.before.score}</td><td><b>${d.after.score}</b></td><td>${arrow(d.delta)}</td></tr>${rows.join('')}</table>
   </div>
 </header>
 <div class="toolbar">${editorPicker()}</div>
@@ -400,18 +401,18 @@ export function renderWorkspaceHtml(ws: Workspace, files: Map<string, string>, g
     .map((p) => {
       const file = files.get(p.path);
       const name = file ? `<a href="${esc(file)}">${esc(p.path)}</a>` : esc(p.path);
-      const copy = p.copyOf ? ` <span class="muted">clone of ${esc(p.copyOf)}</span>` : '';
+      const copy = p.copyOf ? ` <span class="muted">${t('clone of')} ${esc(p.copyOf)}</span>` : '';
       const top = p.report.recommendations[0];
-      return `<tr><td>${name}${copy}<div class="muted">${esc(p.report.stack.join(' · '))}</div></td>${cell(p.report.score)}${cell(p.report.levels.project)}${cell(p.report.levels.repo)}<td>${top ? linkify(top.text) : '<span class="good">nothing to fix</span>'}</td></tr>`;
+      return `<tr><td>${name}${copy}<div class="muted">${esc(p.report.stack.join(' · '))}</div></td>${cell(p.report.score)}${cell(p.report.levels.project)}${cell(p.report.levels.repo)}<td>${top ? linkify(top.text) : `<span class="good">${t('nothing to fix')}</span>`}</td></tr>`;
     });
   const vulns = ws.vulnerable.length
-    ? `<section><h2>Vulnerable packages <span class="muted score">one upgrade fixes it everywhere</span></h2><table>
-<tr><th>Package</th><th>Severity</th><th>Projects</th></tr>
+    ? `<section><h2>${t('Vulnerable packages')} <span class="muted score">${t('one upgrade fixes it everywhere')}</span></h2><table>
+<tr><th>${t('Package')}</th><th>${t('Severity')}</th><th>${t('Projects')}</th></tr>
 ${ws.vulnerable.map((v) => `<tr><td><code>${esc(v.name)}</code></td><td class="${v.severity === 'critical' ? 'poor' : 'fair'}">${v.severity}</td><td>${v.projects.length}/${counted}: ${esc(v.projects.join(', '))}</td></tr>`).join('\n')}
 </table></section>`
     : '';
   const shared = ws.shared.length
-    ? `<section><h2>In several projects <span class="muted score">one decision for all of them</span></h2><ul class="checks">
+    ? `<section><h2>${t('In several projects')} <span class="muted score">${t('one decision for all of them')}</span></h2><ul class="checks">
 ${ws.shared.map((s) => `<li class="check" data-status="${s.status}"><span class="mark ${s.status}">${MARKS[s.status]}</span><span class="summary">${linkify(s.summary)} <span class="muted">· ${s.projects.length}/${counted}: ${esc(s.projects.join(', '))}</span></span></li>`).join('\n')}
 </ul></section>`
     : '';
@@ -419,15 +420,15 @@ ${ws.shared.map((s) => `<li class="check" data-status="${s.status}"><span class=
   ${ring(avg)}
   <div>
     <h1>${esc(basename(ws.root))}</h1>
-    <div class="stack">${counted} projects${ws.skipped.length ? `, ${ws.skipped.length} worktrees and set-aside folders skipped` : ''} · average health</div>
+    <div class="stack">${count(counted, 'project')}${ws.skipped.length ? `, ${t('skipped')}: ${ws.skipped.length}` : ''} · ${t('average health')}</div>
   </div>
 </header>
 <section><h2>Projects</h2><table class="projects">
-<tr><th>Project</th><th>Health</th><th>Code</th><th>Repo</th><th>Start with</th></tr>
+<tr><th>${t('Project')}</th><th>${t('Health')}</th><th>${t('Code')}</th><th>${t('Repo')}</th><th>${t('Start with')}</th></tr>
 ${rows.join('\n')}
 </table></section>
 ${vulns}
 ${shared}
-<p class="muted" style="text-align:center">Checked in ${(ws.ms / 1000).toFixed(1)}s</p>`;
+<p class="muted" style="text-align:center">${t('Checked in')} ${(ws.ms / 1000).toFixed(1)}${t('s')}</p>`;
   return page(`${basename(ws.root)}: ${counted} projects`, ws.root, body, generated);
 }

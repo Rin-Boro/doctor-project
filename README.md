@@ -308,7 +308,10 @@ repodoctor mcp            MCP server over stdio, for coding agents
   --badge <file>   write a shields.io endpoint JSON with the score
   --html <file>    write the report as one HTML page, to open in a browser or keep as a CI artifact
   --no-machine     leave this computer's processes out of the score (automatic when CI is set)
+  --lang <en|ru>   report language, the system one by default (REPODOCTOR_LANG works too)
 ```
+
+The terminal, HTML and markdown reports come in English or Russian. `--json` is always English, since scripts and agents read it. Text from outside, like advisory titles from the registry, stays as it came.
 
 Checks run in a worker thread that's watched: if one gets stuck in synchronous code for 45 seconds (a runaway regex on a strange file, say), it's stopped, the rest run again one at a time, and the report says which check was skipped instead of hanging.
 
