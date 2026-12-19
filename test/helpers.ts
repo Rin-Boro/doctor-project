@@ -9,7 +9,7 @@ export function fixture(
   files: Record<string, string | Buffer | object>,
   opts: { git?: boolean; force?: string[]; installed?: boolean } = {},
 ): string {
-  const root = mkdtempSync(join(tmpdir(), 'repodoctor-test-'));
+  const root = mkdtempSync(join(tmpdir(), 'optimarin-test-'));
   made.push(root);
   for (const [name, content] of Object.entries(files)) {
     const file = join(root, name);

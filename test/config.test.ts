@@ -26,7 +26,7 @@ describe('config', () => {
     const root = fixture(
       {
         ...files,
-        'repodoctor.config.json': {
+        'optimarin.config.json': {
           ignore: ['src/legacy'],
           checks: { 'dev-in-deps': 'off', 'big-files': { ignore: ['src/big.ts'] }, nope: 'off' },
         },
@@ -38,12 +38,12 @@ describe('config', () => {
     expect(byId('dev-in-deps').status).toBe('skip');
     expect(byId('big-files')).toMatchObject({ status: 'ok', issues: [] });
     expect(report.recommendations.map((r) => r.check)).not.toContain('dev-in-deps');
-    expect(report.notes).toContain('Unknown checks in repodoctor.config.json: nope.');
+    expect(report.notes).toContain('Unknown checks in optimarin.config.json: nope.');
     expect(report.score).toBeGreaterThan(plain.score);
   }, 60_000);
 
   it('reports a broken config instead of crashing', async () => {
-    const report = await diagnose(fixture({ ...files, 'repodoctor.config.json': '{ nope' }), { checks: CHECKS, machine: false });
+    const report = await diagnose(fixture({ ...files, 'optimarin.config.json': '{ nope' }), { checks: CHECKS, machine: false });
     expect(report.notes[0]).toMatch(/not valid JSON, so it was not used/);
   }, 60_000);
 });

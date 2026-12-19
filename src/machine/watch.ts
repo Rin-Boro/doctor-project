@@ -265,7 +265,7 @@ export async function watchMachine(opts: { intervalMs: number; modulesRoot: stri
     if (!snap) return;
     const out: string[] = [];
     const time = new Date(snap.taken).toLocaleTimeString();
-    out.push(`${pc.bold(' RepoDoctor · machine')}  ${pc.dim(`${time}, every ${opts.intervalMs / 1000}s`)}`);
+    out.push(`${pc.bold(' Optimarin · machine')}  ${pc.dim(`${time}, every ${opts.intervalMs / 1000}s`)}`);
 
     const total = totalmem();
     out.push('');

@@ -50,7 +50,7 @@ const DENO_SCHEMES = new Set(['npm', 'jsr', 'node', 'https', 'http']);
 // knip's defaults miss Deno tests (x_test.ts) and scripts run on their own (deno run scripts/x.ts, node deploy/y.mjs)
 function knipDefaults(ctx: Context): string | undefined {
   if (ctx.pkg?.knip || KNIP_CONFIGS.some((f) => existsSync(join(ctx.root, f)))) return undefined;
-  const dir = mkdtempSync(join(tmpdir(), 'repodoctor-knip-'));
+  const dir = mkdtempSync(join(tmpdir(), 'optimarin-knip-'));
   const file = join(dir, 'knip.json');
   writeFileSync(
     file,
@@ -147,7 +147,7 @@ export interface CpdReport {
 
 export function jscpd(ctx: Context): Promise<CpdReport | null> {
   return once(ctx, 'jscpd', async () => {
-    const out = mkdtempSync(join(tmpdir(), 'repodoctor-'));
+    const out = mkdtempSync(join(tmpdir(), 'optimarin-'));
     try {
       await run(
         process.execPath,

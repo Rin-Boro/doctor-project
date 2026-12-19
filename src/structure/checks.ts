@@ -7,7 +7,7 @@ import type { Check, Issue, Result } from '../types.js';
 import { list, plural } from '../util.js';
 import { fileInfo, kindOf, structure, structureFiles, type Structure } from './model.js';
 
-const NO_RULES: Result = { status: 'skip', summary: 'No structure rules (run repodoctor init to set them up)' };
+const NO_RULES: Result = { status: 'skip', summary: 'No structure rules (run optimarin init to set them up)' };
 
 // entry points like src/main.tsx or src/App.tsx sit at the top on purpose, in every package of a monorepo too
 function isEntry(ctx: Context, file: string): boolean {

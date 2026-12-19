@@ -45,7 +45,7 @@ export interface Config {
   checks?: Record<string, 'off' | CheckConfig>;
 }
 
-export const CONFIG_FILE = 'repodoctor.config.json';
+export const CONFIG_FILE = 'optimarin.config.json';
 
 export function loadConfig(root: string): { config: Config; file: string } | null {
   const file = join(root, CONFIG_FILE);
@@ -54,7 +54,7 @@ export function loadConfig(root: string): { config: Config; file: string } | nul
     if (!config) throw new Error(`${CONFIG_FILE} is not valid JSON`);
     return { config, file: CONFIG_FILE };
   }
-  const pkg = readJson<{ repodoctor?: unknown }>(join(root, 'package.json'));
-  if (pkg?.repodoctor && typeof pkg.repodoctor === 'object') return { config: pkg.repodoctor as Config, file: 'package.json' };
+  const pkg = readJson<{ optimarin?: unknown }>(join(root, 'package.json'));
+  if (pkg?.optimarin && typeof pkg.optimarin === 'object') return { config: pkg.optimarin as Config, file: 'package.json' };
   return null;
 }

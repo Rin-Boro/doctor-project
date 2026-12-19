@@ -124,7 +124,7 @@ async function readStdin(ms: number): Promise<string> {
 
 function log(line: string) {
   try {
-    const dir = join(homedir(), '.repodoctor');
+    const dir = join(homedir(), '.optimarin');
     mkdirSync(dir, { recursive: true });
     appendFileSync(join(dir, 'sessions.log'), `${new Date().toISOString()} ${line}\n`);
   } catch {}

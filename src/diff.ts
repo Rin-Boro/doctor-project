@@ -36,7 +36,7 @@ async function resolveBase(root: string, base?: string): Promise<string> {
   for (const ref of candidates) {
     if ((await git(root, 'rev-parse', '--verify', '--quiet', `${ref}^{commit}`)).code === 0) return ref;
   }
-  throw new Error(base ? `Unknown git ref: ${base}` : 'No main or master branch to compare with, pass one: repodoctor diff <base>');
+  throw new Error(base ? `Unknown git ref: ${base}` : 'No main or master branch to compare with, pass one: optimarin diff <base>');
 }
 
 // node_modules folders of the project and its workspaces, relative to root
@@ -59,7 +59,7 @@ function moduleDirs(root: string, dir = '', depth = 3, out: string[] = []): stri
 // checks out base next to the repo, borrows the installed node_modules and runs the same checks there
 async function diagnoseAt(root: string, ref: string, opts: { quick?: boolean }): Promise<Report> {
   const top = (await git(root, 'rev-parse', '--show-toplevel')).stdout.trim();
-  const tmp = mkdtempSync(join(tmpdir(), 'repodoctor-base-'));
+  const tmp = mkdtempSync(join(tmpdir(), 'optimarin-base-'));
   const add = await git(top, 'worktree', 'add', '--detach', tmp, ref);
   if (add.code !== 0) throw new Error(`git worktree add failed: ${add.stderr.trim()}`);
   const base = join(tmp, relative(top, root));

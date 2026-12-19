@@ -42,7 +42,7 @@ export function renderMachine(
   modules: { root: string; stale: StaleProject[] } | null,
   extras: MachineExtras = {},
 ): string {
-  const out: string[] = ['', `  ${pc.bold('🩺 RepoDoctor')}  ${t('machine')}`, ''];
+  const out: string[] = ['', `  ${pc.bold('🩺 Optimarin')}  ${t('machine')}`, ''];
   const total = apps.reduce((s, a) => s + a.rss, 0);
   const flagged = apps.filter((a) => a.reasons.length);
 
@@ -149,8 +149,8 @@ export function renderMachine(
   if (flagged.length || disk) {
     const parts = [ram && t('{b} of RAM', { b: bytes(ram) }), disk && t('{b} of disk', { b: bytes(disk) })].filter(Boolean);
     out.push(`  ${t('Can free')} ${pc.bold(parts.join(` ${t('and')} `))}`);
-    out.push(`    ${pc.cyan('$ npx repodoctor machine --clean')}`, '');
-    out.push(pc.dim(`  ${t('Live view with CPU, memory and what to close')}: npx repodoctor machine --watch`), '');
+    out.push(`    ${pc.cyan('$ npx optimarin machine --clean')}`, '');
+    out.push(pc.dim(`  ${t('Live view with CPU, memory and what to close')}: npx optimarin machine --watch`), '');
   } else {
     out.push(`  ${pc.green(t('Nothing abandoned. Nice.'))}`, '');
   }

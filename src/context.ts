@@ -82,7 +82,7 @@ const SKIP_DIRS = new Set([
   'coverage',
   '.turbo',
   '.cache',
-  '.repodoctor',
+  '.optimarin',
   // agents keep whole checkouts of the project here
   '.claude',
   '.worktrees',

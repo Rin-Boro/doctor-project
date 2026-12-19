@@ -14,7 +14,7 @@ describe('a check that hangs', () => {
     async () => {
       const { runIsolated } = await import('../dist/isolate.js' as string);
       const root = fixture({ 'package.json': { name: 'app' }, 'src/a.ts': 'export const a = 1;\n' });
-      process.env.REPODOCTOR_STALL = 'big-files';
+      process.env.OPTIMARIN_STALL = 'big-files';
       try {
         const start = Date.now();
         const out = await runIsolated(root, ['formatter', 'big-files', 'lint'], {
@@ -29,7 +29,7 @@ describe('a check that hangs', () => {
         expect(out[1].summary).toBe('big-files took over 3s without a break and was stopped');
         expect(Date.now() - start).toBeLessThan(20_000);
       } finally {
-        delete process.env.REPODOCTOR_STALL;
+        delete process.env.OPTIMARIN_STALL;
       }
     },
     40_000,

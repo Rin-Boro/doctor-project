@@ -66,10 +66,10 @@ describe('russian', () => {
   it('takes the language from the flag, then the environment', () => {
     expect(detectLang('ru')).toBe('ru');
     expect(detectLang('en-US')).toBe('en');
-    const before = process.env.REPODOCTOR_LANG;
-    process.env.REPODOCTOR_LANG = 'ru_RU.UTF-8';
+    const before = process.env.OPTIMARIN_LANG;
+    process.env.OPTIMARIN_LANG = 'ru_RU.UTF-8';
     expect(detectLang()).toBe('ru');
-    if (before === undefined) delete process.env.REPODOCTOR_LANG;
-    else process.env.REPODOCTOR_LANG = before;
+    if (before === undefined) delete process.env.OPTIMARIN_LANG;
+    else process.env.OPTIMARIN_LANG = before;
   });
 });

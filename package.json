@@ -1,10 +1,10 @@
 {
-  "name": "repodoctor",
+  "name": "optimarin",
   "version": "0.1.0",
   "description": "Health check for JS/TS projects: code, repo and the machine you develop on.",
   "type": "module",
   "bin": {
-    "repodoctor": "dist/cli.js"
+    "optimarin": "dist/cli.js"
   },
   "files": [
     "dist"

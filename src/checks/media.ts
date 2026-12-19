@@ -208,13 +208,13 @@ export const media: Check = {
       summary: parts.join(', '),
       issues,
       advice: fixable
-        ? `Resize and clean up images (${plural(fixable, 'file')}): repodoctor fix does it and keeps the originals`
+        ? `Resize and clean up images (${plural(fixable, 'file')}): optimarin fix does it and keeps the originals`
         : oversized.length
           ? `Resize images to twice the size they're shown at, starting with ${oversized[0].file}`
           : fills.length
             ? 'Add sizes to <Image fill>, e.g. sizes="(max-width: 768px) 100vw, 50vw"'
             : 'Self-host fonts with font-display: swap (next/font does both)',
-      command: fixable ? 'npx repodoctor fix' : undefined,
+      command: fixable ? 'npx optimarin fix' : undefined,
       minutes: 3 * Math.min(issues.length, 20),
       score: Math.max(
         0.4,

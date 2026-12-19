@@ -19,7 +19,7 @@ export interface Trend {
   since: string;
 }
 
-const FILE = '.repodoctor/history.json';
+const FILE = '.optimarin/history.json';
 const MAX = 200;
 
 export function readHistory(root: string): Entry[] {

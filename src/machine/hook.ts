@@ -23,7 +23,7 @@ export function settingsFile(project?: string): string {
 // a global install keeps working; a copy npx unpacked into its cache may be gone tomorrow
 function command(): string {
   const cli = fileURLToPath(new URL('../cli.js', import.meta.url));
-  if (/[\\/]_npx[\\/]/.test(cli)) return `npx -y repodoctor ${MARK}`;
+  if (/[\\/]_npx[\\/]/.test(cli)) return `npx -y optimarin ${MARK}`;
   return `node "${cli.replace(/\\/g, '/')}" ${MARK}`;
 }
 

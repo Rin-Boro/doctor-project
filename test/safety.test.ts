@@ -77,7 +77,7 @@ describe('session cleanup', () => {
     p(11, 10, 'bash.exe', t + 1000),
     p(12, 11, 'node.exe', t + 2000, `node ${root}/app/node_modules/vite/bin/vite.js`),
     p(20, 10, 'bash.exe', t + 9000),
-    p(21, 20, 'node.exe', t + 9100, 'node C:/x/repodoctor/dist/cli.js session-cleanup'),
+    p(21, 20, 'node.exe', t + 9100, 'node C:/x/optimarin/dist/cli.js session-cleanup'),
     p(30, 999, 'node.exe', t + 3000, `node ${root}/app/.next/build/postcss.js`),
   ];
 
