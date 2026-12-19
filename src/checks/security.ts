@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { allDeps, projectDeps, readText, sourceFiles, TEST_RE, type Context } from '../context.js';
+import { allDeps, extraLockfiles, projectDeps, readText, sourceFiles, TEST_RE, type Context } from '../context.js';
 import type { Check, Issue, Status } from '../types.js';
 import { list, plural } from '../util.js';
 
@@ -201,7 +201,8 @@ export const lockfile: Check = {
     if (ctx.lockfiles.length > 1) {
       status = 'error';
       issues.push({ message: `several lockfiles: ${ctx.lockfiles.join(', ')}` });
-      advice = `Keep one package manager: delete ${ctx.lockfiles.filter((f) => !f.startsWith(ctx.pm)).join(', ') || ctx.lockfiles.slice(1).join(', ')}`;
+      const extra = extraLockfiles(ctx.lockfiles, ctx.pm);
+      advice = `Keep one package manager: delete ${(extra.length ? extra : ctx.lockfiles.slice(1)).join(', ')}`;
       score = 0;
     } else if (hasDeps && !ctx.lockfiles.length && !noLockfileOnPurpose(ctx)) {
       status = 'warn';

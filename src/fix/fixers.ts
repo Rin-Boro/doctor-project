@@ -1,6 +1,6 @@
 import { appendFileSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, posix } from 'node:path';
-import { installed, type Context } from '../context.js';
+import { extraLockfiles, installed, type Context } from '../context.js';
 import { addDevCmd, removeCmd } from '../checks/dependencies.js';
 import { misplacedDevTools } from '../checks/performance.js';
 import { ENV_EXAMPLES, envUsage, NODE_PIN } from '../checks/security.js';
@@ -159,7 +159,7 @@ function lockfiles(ctx: Context): Fix[] {
   // only when package.json says which manager is meant; otherwise it's a guess
   const declared = typeof ctx.pkg?.packageManager === 'string' ? ctx.pkg.packageManager.split('@')[0] : '';
   if (ctx.lockfiles.length < 2 || !declared) return [];
-  const extra = ctx.lockfiles.filter((f) => !f.startsWith(declared === 'npm' ? 'package-lock' : declared));
+  const extra = extraLockfiles(ctx.lockfiles, declared);
   if (!extra.length || extra.length === ctx.lockfiles.length) return [];
   return [
     {

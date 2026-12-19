@@ -4,19 +4,11 @@ import { performance } from 'node:perf_hooks';
 import type { Context } from '../context.js';
 import { freeMemory, LOW_MEMORY, systemLoad, tooBusy } from '../machine/load.js';
 import { snapshot, treeOf } from '../machine/snapshot.js';
+import { killSame } from '../machine/stop.js';
 import type { Check, Result } from '../types.js';
 import { bytes } from '../util.js';
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-
-function alive(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (err) {
-    return (err as NodeJS.ErrnoException).code === 'EPERM';
-  }
-}
 
 interface Tracked {
   exit: Promise<number>;
@@ -55,7 +47,8 @@ function track(cmd: string, cwd: string, env: Record<string, string> = {}): Trac
   let current = 0;
   let peak = 0;
   let starved = false;
-  const pids = new Set<number>(child.pid ? [child.pid] : []);
+  // pid -> start time, everything the script ever started
+  const pids = new Map<number, number>();
 
   const stop = async () => {
     if (!child.pid) return;
@@ -74,13 +67,7 @@ function track(cmd: string, cwd: string, env: Record<string, string> = {}): Trac
       }
     }
     // anything that slipped out of the tree would become exactly the kind of process we report as abandoned
-    for (const pid of pids) {
-      if (alive(pid)) {
-        try {
-          process.kill(pid, 'SIGKILL');
-        } catch {}
-      }
-    }
+    await killSame(pids).catch(() => {});
     await Promise.race([exit, sleep(5000)]);
   };
 
@@ -91,7 +78,7 @@ function track(cmd: string, cwd: string, env: Record<string, string> = {}): Trac
         const root = child.pid ? snap.procs.get(child.pid) : undefined;
         if (root) {
           const tree = treeOf(snap, root);
-          for (const p of tree) pids.add(p.pid);
+          for (const p of tree) pids.set(p.pid, p.started);
           current = tree.reduce((s, p) => s + p.rss, 0);
           peak = Math.max(peak, current);
         }

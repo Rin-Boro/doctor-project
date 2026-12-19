@@ -3,7 +3,7 @@ import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { MAX_WIDTH, readSize } from '../checks/media.js';
 import type { Context } from '../context.js';
-import { run } from '../exec.js';
+import { run, shellSafe } from '../exec.js';
 import { bytes, plural } from '../util.js';
 import type { Fix } from './fixers.js';
 
@@ -82,7 +82,8 @@ export function imageFixes(ctx: Context): Fix[] {
     });
   }
 
-  const svgs = shipped.filter((f) => f.endsWith('.svg') && SVG_JUNK.test(readFileSync(join(ctx.root, f), 'utf8')));
+  // a name with % or a quote can't go through cmd on Windows, svgo would get something else
+  const svgs = shipped.filter((f) => f.endsWith('.svg') && shellSafe(f) && SVG_JUNK.test(readFileSync(join(ctx.root, f), 'utf8')));
   if (svgs.length) {
     fixes.push({
       id: 'svg',

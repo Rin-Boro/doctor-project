@@ -46,6 +46,16 @@ const LOCKFILES: Record<string, PackageManager> = {
   'bun.lock': 'bun',
 };
 
+// lockfiles to delete so only the one of `pm` is left
+export function extraLockfiles(lockfiles: string[], pm: string): string[] {
+  const extra = lockfiles.filter((f) => LOCKFILES[f] !== pm);
+  if (extra.length !== lockfiles.length - 1 && pm === 'npm' && lockfiles.includes('npm-shrinkwrap.json')) {
+    // npm reads the shrinkwrap and ignores package-lock.json when both are there
+    return [...extra, 'package-lock.json'].filter((f) => lockfiles.includes(f));
+  }
+  return extra;
+}
+
 const FRAMEWORKS: [string, string][] = [
   ['next', 'next'],
   ['@nestjs/core', 'nest'],

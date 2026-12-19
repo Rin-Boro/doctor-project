@@ -29,13 +29,41 @@ export function agentOf(snap: Snapshot, pid: number): Proc | undefined {
 const norm = (p: string) => p.replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
 const inside = (path: string | undefined, dir: string) => Boolean(path) && `${norm(path!)}/`.startsWith(`${norm(dir)}/`);
 
+interface Rival {
+  started: number;
+  // folders it works in; empty when there's no telling
+  dirs: string[];
+}
+
+// other agent sessions on the machine, with the folders their running children point at
+function otherAgents(snap: Snapshot, agent: Proc, apps: NodeApp[]): Rival[] {
+  const ours = new Set(treeOf(snap, agent).map((p) => p.pid));
+  for (let p = parentOf(snap, agent); p; p = parentOf(snap, p)) ours.add(p.pid);
+  const out: Rival[] = [];
+  for (const p of snap.procs.values()) {
+    if (ours.has(p.pid) || !isAgent(p)) continue;
+    // a node-based agent inside another agent's tree is the same session
+    let nested = false;
+    for (let q = parentOf(snap, p); q && !nested; q = parentOf(snap, q)) nested = isAgent(q);
+    if (nested) continue;
+    const tree = new Set(treeOf(snap, p).map((q) => q.pid));
+    const dirs = apps
+      .filter((a) => tree.has(a.pid) && !KEEP_KINDS.has(a.kind))
+      .map((a) => a.project ?? a.cwd)
+      .filter((d): d is string => Boolean(d));
+    if (p.cwd) dirs.push(p.cwd);
+    out.push({ started: p.started, dirs });
+  }
+  return out;
+}
+
 export interface Leftovers {
   agent?: Proc;
   apps: NodeApp[];
 }
 
 // what this session started and left running: dev servers, watchers, test runners, build workers
-export function sessionLeftovers(snap: Snapshot, opts: { self: number; cwd?: string; keep?: string[] }): Leftovers {
+export function sessionLeftovers(snap: Snapshot, opts: { self: number; cwd?: string; keep?: string[]; home?: string }): Leftovers {
   const agent = agentOf(snap, opts.self);
   if (!agent) return { apps: [] };
   const mine = new Set(treeOf(snap, agent).map((p) => p.pid));
@@ -44,14 +72,25 @@ export function sessionLeftovers(snap: Snapshot, opts: { self: number; cwd?: str
   for (const p of treeOf(snap, snap.procs.get(opts.self)!)) mine.delete(p.pid);
 
   const keep = (opts.keep ?? []).map((k) => k.toLowerCase()).filter(Boolean);
-  const apps = analyze(snap).filter((app) => {
+  const all = analyze(snap);
+  const rivals = otherAgents(snap, agent, all);
+  // an orphan has no parent left to tie it to an agent, so it's only claimed when nothing else could own it
+  const claim = (app: NodeApp) =>
+    Boolean(
+      opts.cwd &&
+      !inside(opts.home ?? homedir(), opts.cwd) &&
+      app.orphan &&
+      app.started >= agent.started &&
+      (inside(app.project, opts.cwd) || inside(app.cwd, opts.cwd)) &&
+      !rivals.some((r) => r.started <= app.started && (!r.dirs.length || r.dirs.some((d) => inside(d, opts.cwd!) || inside(opts.cwd, d)))),
+    );
+  const apps = all.filter((app) => {
     if (KEEP_KINDS.has(app.kind) || app.protected) return false;
     if (keep.some((k) => app.label.toLowerCase().includes(k) || (app.project && basename(app.project).toLowerCase() === k))) return false;
     if (app.pids.includes(opts.self)) return false;
     if (mine.has(app.pid)) return true;
-    // a server put in the background whose shell already exited: no parent left to tie it to the agent,
-    // but it started during this session and runs from the session's folder
-    return Boolean(opts.cwd && app.orphan && app.started >= agent.started && (inside(app.project, opts.cwd) || inside(app.cwd, opts.cwd)));
+    // a server put in the background whose shell already exited
+    return claim(app);
   });
   return { agent, apps };
 }

@@ -75,13 +75,35 @@ export const heavyDeps: Check = {
 const DEV_TOOLS =
   /^(typescript|eslint|eslint-.*|@eslint\/.*|prettier|vitest|jest|mocha|nodemon|ts-node|husky|lint-staged|@playwright\/test|cypress|@testing-library\/.*|@faker-js\/faker|faker|storybook|@storybook\/.*|@typescript-eslint\/.*|typescript-eslint)$/;
 
+// scripts that also run where devDependencies are left out
+const RUNTIME_SCRIPT = /^(start|serve|preinstall|install|postinstall)(:|$)/;
+
+function binsOf(ctx: Context, name: string): string[] {
+  const bin = readJson<{ bin?: string | Record<string, string> }>(join(ctx.root, 'node_modules', name, 'package.json'))?.bin;
+  const names = typeof bin === 'object' && bin ? Object.keys(bin) : [];
+  return names.length ? names : [name.split('/').pop()!];
+}
+
+// `"start": "ts-node src/index.ts"` needs ts-node in production
+function runAtRuntime(ctx: Context, name: string): boolean {
+  const scripts = Object.entries(ctx.pkg?.scripts ?? {})
+    .filter(([key]) => RUNTIME_SCRIPT.test(key))
+    .map(([, line]) => line);
+  if (!scripts.length) return false;
+  const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return binsOf(ctx, name).some((bin) => {
+    const re = new RegExp(`(^|[\\s;&|(/])${esc(bin)}($|[\\s;&|)])`);
+    return scripts.some((line) => re.test(line));
+  });
+}
+
 export async function misplacedDevTools(ctx: Context): Promise<string[]> {
   if (!ctx.pkg?.dependencies) return [];
   const { packages } = imports(ctx);
   // unused ones are reported for removal, moving them would be the wrong advice
   const unused = new Set((await knip(ctx))?.dependencies.map((d) => d.name));
   return Object.keys(ctx.pkg.dependencies).filter((name) => {
-    if (packages.has(name) || unused.has(name)) return false;
+    if (packages.has(name) || unused.has(name) || runAtRuntime(ctx, name)) return false;
     // published libraries may need @types at install time for their own types
     if (name.startsWith('@types/')) return ctx.pkg?.private === true;
     return DEV_TOOLS.test(name);

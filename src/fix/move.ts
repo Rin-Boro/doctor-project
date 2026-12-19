@@ -1,9 +1,8 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
-import { dirname, join, posix } from 'node:path';
+import { dirname, join, posix, relative, resolve, sep } from 'node:path';
 import ts from 'typescript';
 import { sourceFiles, type Context } from '../context.js';
 import { run } from '../exec.js';
-import { parseJsonc } from '../util.js';
 
 const EXTS = ['.ts', '.tsx', '.mts', '.cts', '.js', '.jsx', '.mjs', '.cjs'];
 // NodeNext-style imports name the .js file that the .ts one compiles to
@@ -23,16 +22,23 @@ interface Spec {
   value: string;
 }
 
+// through typescript itself, so `extends`, jsconfig.json and paths without baseUrl all count
 function aliasesOf(root: string): Alias[] {
-  const config = parseJsonc<{ compilerOptions?: { baseUrl?: string; paths?: Record<string, string[]> } }>(
-    existsSync(join(root, 'tsconfig.json')) ? readFileSync(join(root, 'tsconfig.json'), 'utf8') : '{}',
-  );
-  const base = config?.compilerOptions?.baseUrl ?? '.';
+  const file = ['tsconfig.json', 'jsconfig.json'].map((f) => join(root, f)).find((f) => existsSync(f));
+  if (!file) return [];
+  const { config } = ts.readConfigFile(file, ts.sys.readFile);
+  if (!config) return [];
+  // only the options are needed; listing every file of a big project would be wasted work
+  const { options } = ts.parseJsonConfigFileContent({ ...config, files: [], include: [] }, ts.sys, root, undefined, file);
+  const base = options.baseUrl ?? (options.pathsBasePath as string | undefined) ?? root;
   const out: Alias[] = [];
-  for (const [key, targets] of Object.entries(config?.compilerOptions?.paths ?? {})) {
+  for (const [key, targets] of Object.entries(options.paths ?? {})) {
     const target = targets[0];
     if (!key.endsWith('/*') || !target?.endsWith('/*')) continue;
-    out.push({ prefix: key.slice(0, -1), dir: posix.normalize(posix.join(base, target.slice(0, -2))).replace(/^\.\/?/, '') });
+    const dir = relative(root, resolve(base, target.slice(0, -2)))
+      .split(sep)
+      .join('/');
+    out.push({ prefix: key.slice(0, -1), dir });
   }
   return out;
 }

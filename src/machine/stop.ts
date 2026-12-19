@@ -23,6 +23,17 @@ function signal(pid: number, sig: NodeJS.Signals) {
   } catch {}
 }
 
+// pids get reused fast on Windows: only signal a pid that still belongs to the process we saw
+export async function killSame(seen: Map<number, number>, sig: NodeJS.Signals = 'SIGKILL') {
+  const left = [...seen.keys()].filter(alive);
+  if (!left.length) return;
+  const fresh = await snapshot({ light: true });
+  for (const pid of left) {
+    const p = fresh.procs.get(pid);
+    if (p && Math.abs(p.started - seen.get(pid)!) <= 2000) signal(pid, sig);
+  }
+}
+
 async function waitGone(pids: number[], ms: number): Promise<number[]> {
   const until = Date.now() + ms;
   let left = pids.filter(alive);
@@ -38,7 +49,7 @@ export async function stopApps(apps: NodeApp[]): Promise<StopResult[]> {
   const fresh = await snapshot();
   const results: StopResult[] = [];
   const live: NodeApp[] = [];
-  const pids = new Set<number>();
+  const pids = new Map<number, number>();
   for (const app of apps) {
     const root = fresh.procs.get(app.pid);
     if (app.protected) results.push({ app, ok: false, error: 'protected' });
@@ -47,7 +58,7 @@ export async function stopApps(apps: NodeApp[]): Promise<StopResult[]> {
       results.push({ app, ok: false, error: 'pid now belongs to another process' });
     } else {
       live.push(app);
-      for (const p of treeOf(fresh, root)) pids.add(p.pid);
+      for (const p of treeOf(fresh, root)) pids.set(p.pid, p.started);
     }
   }
   if (!live.length) return results;
@@ -58,11 +69,11 @@ export async function stopApps(apps: NodeApp[]): Promise<StopResult[]> {
       const args = live.slice(i, i + 50).flatMap((a) => ['/PID', String(a.pid)]);
       await run('taskkill', [...args, '/T', '/F'], { cwd: process.cwd(), timeout: 60_000 });
     }
-    for (const pid of pids) signal(pid, 'SIGKILL');
+    await killSame(pids);
   } else {
-    for (const pid of pids) signal(pid, 'SIGTERM');
-    const stubborn = await waitGone([...pids], 3000);
-    for (const pid of stubborn) signal(pid, 'SIGKILL');
+    for (const pid of pids.keys()) signal(pid, 'SIGTERM');
+    await waitGone([...pids.keys()], 3000);
+    await killSame(pids);
   }
   const left = new Set(
     await waitGone(
