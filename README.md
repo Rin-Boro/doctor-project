@@ -1,13 +1,13 @@
-# optimarin
+# repocheckup
 
 One command to see what's wrong with a JS/TS project.
 
 ```bash
-npx optimarin
+npx repocheckup
 ```
 
 ```
-  🩺 Optimarin  my-app (next, react, typescript, pnpm)
+  🩺 RepoCheckup  my-app (next, react, typescript, pnpm)
 
   Health  72/100  ━━━━━━━━━━━━━━━━━━━━━━────────
 
@@ -104,16 +104,16 @@ Projects with Deno code next to Node, like Supabase edge functions, are read as 
 
 ## Project structure
 
-Tell optimarin how the project is laid out, and it will point out what doesn't fit: a component sitting in `pages/`, `components/` importing from a page, a `helpers-new/` folder next to `helpers/`.
+Tell repocheckup how the project is laid out, and it will point out what doesn't fit: a component sitting in `pages/`, `components/` importing from a page, a `helpers-new/` folder next to `helpers/`.
 
 Easiest way is to let it read the current layout:
 
 ```bash
-npx optimarin init
+npx repocheckup init
 ```
 
 ```
-  Wrote optimarin.config.json
+  Wrote repocheckup.config.json
     stack looks like nextjs-app
     components live in ui, app (3 elsewhere will be reported)
     3 import rules (lower layers don't import upper ones)
@@ -150,22 +150,22 @@ It only writes down rules the project mostly follows already, so the config desc
 - `unknownDirs`: report folders that aren't part of any layer. `ignoreDirs` lists exceptions.
 - `preset`: start from `nextjs-app`, `nextjs-pages`, `vite-react`, `fsd` or `nest` and add your own rules on top.
 
-Without a config, optimarin guesses the preset from the stack and only applies the rules that make sense for the folders you have.
+Without a config, repocheckup guesses the preset from the stack and only applies the rules that make sense for the folders you have.
 
-In a monorepo each workspace gets its own preset (or its own `optimarin.config.json`), so `apps/web` can be checked as a Next.js app and `apps/api` as a NestJS service in one run. Layers are named after the workspace: `web/ui`, `api/services`.
+In a monorepo each workspace gets its own preset (or its own `repocheckup.config.json`), so `apps/web` can be checked as a Next.js app and `apps/api` as a NestJS service in one run. Layers are named after the workspace: `web/ui`, `api/services`.
 
-The config can also live under `"optimarin"` in package.json.
+The config can also live under `"repocheckup"` in package.json.
 
 ## Machine
 
 Dev servers, watchers and test runners keep running after the terminal (or the agent that started them) is gone. They hold ports, eat RAM and pile up.
 
 ```bash
-npx optimarin machine
+npx repocheckup machine
 ```
 
 ```
-  🩺 Optimarin  machine
+  🩺 RepoCheckup  machine
 
   Node processes  4 running, 5.1 GB
     ✗ 24312  vite      shop      15h 32m   27 MB  :5173  parent process is gone
@@ -198,12 +198,12 @@ npx optimarin machine
       $ git -C "~/projects/shop" worktree remove "~/projects/shop-redesign"
 
   Can free 1.2 GB of RAM and 2.3 GB of disk
-    $ npx optimarin machine --clean
+    $ npx repocheckup machine --clean
 ```
 
 `--clean` lets you pick what to stop and which `node_modules` (plus `.next`, `.turbo` and other build caches) to delete; the abandoned ones are preselected. It only ever touches node, bun and deno processes, never your agent, and checks that a pid still belongs to the same process right before stopping it. A process is stopped together with everything it started.
 
-For scripts: `optimarin machine --clean --yes --older-than 2h` stops abandoned processes older than two hours without asking. `--yes` refuses to run without `--older-than`, and never deletes folders.
+For scripts: `repocheckup machine --clean --yes --older-than 2h` stops abandoned processes older than two hours without asking. `--yes` refuses to run without `--older-than`, and never deletes folders.
 
 Old Node versions and build caches can be deleted from `--clean` too (not preselected). Docker and worktrees only get a command to run: Docker volumes may hold database data and are never part of it, and a worktree with uncommitted changes or without a branch is left out. On Windows the Docker disk image doesn't shrink after a prune, the report says how to compact it.
 
@@ -212,7 +212,7 @@ Old Node versions and build caches can be deleted from `--clean` too (not presel
 ### What holds a port
 
 ```bash
-npx optimarin port 3000 5173
+npx repocheckup port 3000 5173
 ```
 
 Prints the program on each port: its project folder, command, how long it has been running, memory, whether it's reachable from the network, and the next free port. A node process can be stopped right there (`--kill` to skip the question); anything else gets the command to stop it yourself. `--json` for scripts.
@@ -220,27 +220,27 @@ Prints the program on each port: its project folder, command, how long it has be
 ### Notifications
 
 ```bash
-npx optimarin notify            # keep it running in a terminal tab
-npx optimarin notify --test     # check that notifications show up
+npx repocheckup notify            # keep it running in a terminal tab
+npx repocheckup notify --test     # check that notifications show up
 ```
 
-Looks every minute (`--interval 30` to change it) and shows a system notification when a node process gets abandoned, one node process grows past 4 GB, or free memory drops under 8% (at most once every half an hour). Processes that were already abandoned when it started are only listed in the terminal. Once a day it also checks the projects in the folder (`notify ~/projects`, or next to the current one) and tells you about new critical or high vulnerabilities that reach production and newly deprecated packages; the first check sums up what's already there, later ones only what's new. What it has seen is kept in `~/.optimarin/notify.json`. `--no-deps` turns this off. Windows toasts, macOS Notification Center and `notify-send` on Linux; nothing to install.
+Looks every minute (`--interval 30` to change it) and shows a system notification when a node process gets abandoned, one node process grows past 4 GB, or free memory drops under 8% (at most once every half an hour). Processes that were already abandoned when it started are only listed in the terminal. Once a day it also checks the projects in the folder (`notify ~/projects`, or next to the current one) and tells you about new critical or high vulnerabilities that reach production and newly deprecated packages; the first check sums up what's already there, later ones only what's new. What it has seen is kept in `~/.repocheckup/notify.json`. `--no-deps` turns this off. Windows toasts, macOS Notification Center and `notify-send` on Linux; nothing to install.
 
 ### Cleaning up after agent sessions
 
 Agents start dev servers, watchers and test runners, and when the session ends they keep running. With a Claude Code `SessionEnd` hook that never happens:
 
 ```bash
-npx optimarin hook install            # your user settings, ~/.claude/settings.json
-npx optimarin hook install --project  # this project only, .claude/settings.json
+npx repocheckup hook install            # your user settings, ~/.claude/settings.json
+npx repocheckup hook install --project  # this project only, .claude/settings.json
 ```
 
-When a session ends, `optimarin session-cleanup` stops the node processes that session started: everything under the agent's process, plus servers that already lost their parent shell if they started during the session in its folder. MCP servers, editors, other agents and other sessions are left alone, and `/clear` doesn't count as an ending. What got stopped is written to `~/.optimarin/sessions.log`. `--keep vite,storybook` leaves those running, `--dry-run` shows what would go. Other settings in the file are kept as they are; `hook uninstall` removes only this hook.
+When a session ends, `repocheckup session-cleanup` stops the node processes that session started: everything under the agent's process, plus servers that already lost their parent shell if they started during the session in its folder. MCP servers, editors, other agents and other sessions are left alone, and `/clear` doesn't count as an ending. What got stopped is written to `~/.repocheckup/sessions.log`. `--keep vite,storybook` leaves those running, `--dry-run` shows what would go. Other settings in the file are kept as they are; `hook uninstall` removes only this hook.
 
 ### Live view
 
 ```bash
-npx optimarin machine --watch
+npx repocheckup machine --watch
 ```
 
 A screen that refreshes every few seconds (`--interval 5` to change it): CPU and memory, the heaviest programs (all of them, grouped: Chrome ×16, VS Code ×19), node processes by project with their CPU, dev servers and databases with their ports, and numbered suggestions:
@@ -260,10 +260,10 @@ Package caches are cleared by deleting the cache folders themselves: `npm cache 
 
 ## Fix
 
-Some findings need no judgement. `optimarin fix` takes care of those:
+Some findings need no judgement. `repocheckup fix` takes care of those:
 
 ```
-  🩺 Optimarin  fix (health 51/100)
+  🩺 RepoCheckup  fix (health 51/100)
 
   ● Add .env to .gitignore
   ● Stop tracking .env
@@ -288,7 +288,7 @@ You pick what to apply; `●` are picked by default, `○` (deleting files, movi
 
 Moving a file rewrites every import of it: relative paths, tsconfig aliases like `@/`, `.js` specifiers for `.ts` files, `vi.mock` and dynamic imports, and the moved file's own imports. It's a `git mv`, so history follows the file.
 
-Images over 300 KB or wider than 3840px can be compressed in place (`○`): same file names and formats, so nothing in the code changes, oversized ones scaled down to 3840px, PNGs palettized, JPEGs through mozjpeg. A file is only replaced when that saves at least 5%, and the original is kept in `.optimarin/originals/` (added to `.gitignore`). It uses the project's own `sharp`, which Next.js projects already have. SVGs with editor metadata go through `svgo`.
+Images over 300 KB or wider than 3840px can be compressed in place (`○`): same file names and formats, so nothing in the code changes, oversized ones scaled down to 3840px, PNGs palettized, JPEGs through mozjpeg. A file is only replaced when that saves at least 5%, and the original is kept in `.repocheckup/originals/` (added to `.gitignore`). It uses the project's own `sharp`, which Next.js projects already have. SVGs with editor metadata go through `svgo`.
 
 Vulnerable packages are moved to the first fixed release on the same major (the same minor before 1.0), so nothing should break. One you list in `package.json` gets its version changed there, keeping `^` or `~`. A nested one is refreshed in the lockfile as far as its parents allow: `npm update <names>`, `yarn up -R` on yarn 2+, and on yarn 1, which has no such command, its `yarn.lock` entries are dropped and resolved again. pnpm keeps nested versions in place, so there it's an override scoped to the vulnerable line, and you pick it (`○`). A package whose fix only exists in a new major is listed and left to you.
 
@@ -297,13 +297,13 @@ Vulnerable packages are moved to the first fixed release on the same major (the 
 ## Options
 
 ```
-optimarin [dir]          a project, or a folder of projects
-optimarin baseline [dir] accept what's found now; later runs report what's new
-optimarin diff [base]    compare with a branch or commit (main by default)
-optimarin fix [dir]      apply the fixes that need no judgement (--yes, --dry-run)
-optimarin init [dir]     infer structure rules (--print to preview, --force to overwrite)
-optimarin machine [dir]  abandoned node processes and forgotten node_modules (--clean, --json)
-optimarin mcp            MCP server over stdio, for coding agents
+repocheckup [dir]          a project, or a folder of projects
+repocheckup baseline [dir] accept what's found now; later runs report what's new
+repocheckup diff [base]    compare with a branch or commit (main by default)
+repocheckup fix [dir]      apply the fixes that need no judgement (--yes, --dry-run)
+repocheckup init [dir]     infer structure rules (--print to preview, --force to overwrite)
+repocheckup machine [dir]  abandoned node processes and forgotten node_modules (--clean, --json)
+repocheckup mcp            MCP server over stdio, for coding agents
 
   --quick          skip slow checks (outdated dependencies and the audit hit the registry)
   -v, --verbose    list every issue, not just the summary
@@ -314,11 +314,11 @@ optimarin mcp            MCP server over stdio, for coding agents
   --fail-on-new    exit with code 1 on problems not in the baseline
   --timings        how long each check took
   --measure        run build, tests and the dev server: time, memory, and whether they work at all
-  --save           keep the result in .optimarin/history.json and show the trend next time
+  --save           keep the result in .repocheckup/history.json and show the trend next time
   --badge <file>   write a shields.io endpoint JSON with the score
   --html <file>    write the report as one HTML page, to open in a browser or keep as a CI artifact
   --no-machine     leave this computer's processes out of the score (automatic when CI is set)
-  --lang <en|ru>   report language, the system one by default (OPTIMARIN_LANG works too)
+  --lang <en|ru>   report language, the system one by default (REPOCHECKUP_LANG works too)
 ```
 
 The terminal, HTML and markdown reports come in English or Russian. `--json` is always English, since scripts and agents read it. Text from outside, like advisory titles from the registry, stays as it came.
@@ -329,14 +329,14 @@ Checks run in a worker thread that's watched: if one gets stuck in synchronous c
 
 ### HTML report
 
-`--html report.html` writes a single file with no outside requests. File paths in it open in your editor at the right line (VS Code, Cursor, Windsurf, Zed, WebStorm or IDEA, picked at the top of the page). Each level shows where its points went by category, there's a filter for issues, and with `--save` history the score trend is drawn under the header. `optimarin diff main --html diff.html` does the same for a comparison.
+`--html report.html` writes a single file with no outside requests. File paths in it open in your editor at the right line (VS Code, Cursor, Windsurf, Zed, WebStorm or IDEA, picked at the top of the page). Each level shows where its points went by category, there's a filter for issues, and with `--save` history the score trend is drawn under the header. `repocheckup diff main --html diff.html` does the same for a comparison.
 
 ### A folder of projects
 
 Point it at a folder that holds several projects and it checks each one, then sums them up:
 
 ```bash
-npx optimarin ~/code/company --html company.html
+npx repocheckup ~/code/company --html company.html
 ```
 
 You get a table of scores, the vulnerable packages with the projects that have them (one upgrade plan for all of them), and the problems several projects share, with counts as ranges: `6–238 list queries without a limit`. With `--html` there's a summary page and a report for each project next to it.
@@ -345,7 +345,7 @@ Git worktrees and folders starting with `_` are skipped, and a second clone of t
 
 ### Turning checks off
 
-Some findings are fine for your project: generated code, a vendored library, a dev tool you really do need at runtime. Say so in `optimarin.config.json`:
+Some findings are fine for your project: generated code, a vendored library, a dev tool you really do need at runtime. Say so in `repocheckup.config.json`:
 
 ```json
 {
@@ -381,10 +381,10 @@ It won't measure on a busy machine (under 2 GB free or CPU over 85%) and stops a
 
 ## Pull requests
 
-`optimarin diff` checks out the base into a temporary git worktree (borrowing your installed `node_modules`), runs the same checks there and shows what changed:
+`repocheckup diff` checks out the base into a temporary git worktree (borrowing your installed `node_modules`), runs the same checks there and shows what changed:
 
 ```
-  🩺 Optimarin  my-app compared with origin/main
+  🩺 RepoCheckup  my-app compared with origin/main
 
   Health  84 → 81  ↓ 3
   Project     80 → 76  ↓ 4
@@ -409,7 +409,7 @@ permissions:
   pull-requests: write
 
 jobs:
-  optimarin:
+  repocheckup:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -417,7 +417,7 @@ jobs:
         with:
           node-version: 22
       - run: npm ci
-      - uses: Rin-Boro/optimarin@v1
+      - uses: Rin-Boro/repocheckup@v1
         with:
           fail-on-drop: 3 # fail if the PR costs more than 3 points
           min-score: 60
@@ -430,8 +430,8 @@ Install dependencies first: unused and circular dependency checks need them. Out
 A project with 238 queries to paginate won't fix them in one go, and a report that's red every time stops being read. Accept what's there now:
 
 ```bash
-npx optimarin baseline
-git add optimarin.baseline.json
+npx repocheckup baseline
+git add repocheckup.baseline.json
 ```
 
 From then on every run says what's new and what got fixed since, and `--fail-on-new` fails CI only on problems that weren't there before. Line numbers and counts in messages are ignored when comparing, so an edit above an old problem doesn't make it new. Run `baseline` again to accept the current state.
@@ -439,7 +439,7 @@ From then on every run says what's new and what got fixed since, and `--fail-on-
 ### Badge
 
 ```bash
-npx optimarin --quick --badge .github/health.json
+npx repocheckup --quick --badge .github/health.json
 ```
 
 Commit the file (or let a scheduled workflow do it) and point shields.io at it:
@@ -450,12 +450,12 @@ Commit the file (or let a scheduled workflow do it) and point shields.io at it:
 
 ## Agents
 
-optimarin runs as an MCP server, so a coding agent can check its own work, ask where a new file goes and clean up the servers it started.
+repocheckup runs as an MCP server, so a coding agent can check its own work, ask where a new file goes and clean up the servers it started.
 
 Claude Code:
 
 ```bash
-claude mcp add optimarin -- npx -y optimarin mcp
+claude mcp add repocheckup -- npx -y repocheckup mcp
 ```
 
 Cursor, Windsurf and others (`mcp.json`):
@@ -463,7 +463,7 @@ Cursor, Windsurf and others (`mcp.json`):
 ```json
 {
   "mcpServers": {
-    "optimarin": { "command": "npx", "args": ["-y", "optimarin", "mcp"] }
+    "repocheckup": { "command": "npx", "args": ["-y", "repocheckup", "mcp"] }
   }
 }
 ```
@@ -480,12 +480,12 @@ Cursor, Windsurf and others (`mcp.json`):
 A few lines in `AGENTS.md` or `CLAUDE.md` make the agent actually use it:
 
 ```md
-- Before creating a component or hook, ask optimarin `structure` where it goes.
-- After a task, run optimarin `diff` and fix whatever got worse.
-- Stop the dev servers you started; check with optimarin `machine`.
+- Before creating a component or hook, ask repocheckup `structure` where it goes.
+- After a task, run repocheckup `diff` and fix whatever got worse.
+- Stop the dev servers you started; check with repocheckup `machine`.
 ```
 
-Without MCP, `npx optimarin --json` and `npx optimarin diff --json` give the same data.
+Without MCP, `npx repocheckup --json` and `npx repocheckup diff --json` give the same data.
 
 ## Score
 

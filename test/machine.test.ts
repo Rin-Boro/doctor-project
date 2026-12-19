@@ -56,7 +56,7 @@ describe('process descriptions', () => {
 
 describe('abandoned processes', () => {
   const dir = fixture({});
-  const marker = `optimarin-test-${process.pid}`;
+  const marker = `repocheckup-test-${process.pid}`;
   const portFile = join(dir, 'port');
   let pid = 0;
 
@@ -192,7 +192,7 @@ describe('session cleanup', () => {
         p(12, 11, 'node.exe', t + 2000, `node ${root}/app/node_modules/vite/bin/vite.js`),
         p(13, 10, 'node.exe', t + 500, 'node C:/x/node_modules/@modelcontextprotocol/server-filesystem/dist/index.js'),
         p(20, 10, 'bash.exe', t + 9000),
-        p(21, 20, 'node.exe', t + 9100, 'node C:/x/optimarin/dist/cli.js session-cleanup'),
+        p(21, 20, 'node.exe', t + 9100, 'node C:/x/repocheckup/dist/cli.js session-cleanup'),
         p(30, 999, 'node.exe', t + 3000, `node ${root}/app/.next/build/postcss.js`),
         p(31, 998, 'node.exe', t - 5000, `node ${root}/app/.next/build/postcss.js`),
         p(50, 1, 'claude.exe', t),

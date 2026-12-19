@@ -9,7 +9,7 @@ import { dirs } from './modules.js';
 
 const DAY = 86_400_000;
 const LOCKS = ['package-lock.json', 'pnpm-lock.yaml', 'yarn.lock', 'bun.lock', 'bun.lockb'];
-const STATE_FILE = join(homedir(), '.optimarin', 'notify.json');
+const STATE_FILE = join(homedir(), '.repocheckup', 'notify.json');
 
 interface State {
   projects: Record<string, { checked: number; keys: string[] }>;
@@ -91,7 +91,7 @@ export async function checkProjects(
     const vulns = fresh.filter((f) => f.key.startsWith('vuln:')).length;
     const title = `${basename(dir)}: ${[vulns && `${plural(vulns, 'package')} with serious vulnerabilities`, fresh.length - vulns && `${fresh.length - vulns} deprecated`].filter(Boolean).join(', ')}`;
     const names = list(fresh.map((f) => f.text));
-    const body = `${names}${names.endsWith('…') ? '' : '.'} Run npx optimarin in ${basename(dir)}`;
+    const body = `${names}${names.endsWith('…') ? '' : '.'} Run npx repocheckup in ${basename(dir)}`;
     log(`${title}  ${body}`);
     await send(title, body).catch(() => {});
   }

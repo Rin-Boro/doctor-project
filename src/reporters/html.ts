@@ -231,8 +231,8 @@ function relink() {
     else a.removeAttribute('href');
   }
 }
-try { editor.value = localStorage.getItem('optimarin-editor') || 'vscode'; } catch {}
-editor.addEventListener('change', () => { try { localStorage.setItem('optimarin-editor', editor.value); } catch {} relink(); });
+try { editor.value = localStorage.getItem('repocheckup-editor') || 'vscode'; } catch {}
+editor.addEventListener('change', () => { try { localStorage.setItem('repocheckup-editor', editor.value); } catch {} relink(); });
 relink();
 
 const search = document.getElementById('search');
@@ -287,7 +287,7 @@ function page(title: string, root: string, body: string, generated: Date): strin
 <body data-root="${esc(root.replace(/\\/g, '/'))}">
 <main>
 ${body}
-<footer>optimarin · ${date}</footer>
+<footer>repocheckup · ${date}</footer>
 </main>
 <script>${SCRIPT.replace("'Copied'", JSON.stringify(t('Copied'))).replace("'Copy'", JSON.stringify(t('Copy')))}</script>
 </body>

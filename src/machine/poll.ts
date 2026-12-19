@@ -1,8 +1,8 @@
 import { spawn } from 'node:child_process';
 import { makeSnapshot, parseNetstat, parseWindowsProcs, snapshot, WIN_PROCS, type Snapshot } from './snapshot.js';
 
-const END = '<<optimarin-end>>';
-const NET = '<<optimarin-net>>';
+const END = '<<repocheckup-end>>';
+const NET = '<<repocheckup-net>>';
 
 // one PowerShell for the whole session: starting a new one every few seconds costs more than the query itself
 function pollWindows(intervalMs: number, onSnap: (s: Snapshot) => void, onError: (e: Error) => void): () => void {

@@ -13,9 +13,9 @@ const SHIPPED = /(^|\/)(public|static|assets|src|app|pages|components)\//;
 const NOT_SHIPPED = /(^|\/)(docs?|\.github|test|tests|__tests__|fixtures|e2e|screenshots)\//;
 const HEAVY = 300 * KB;
 const SVG_JUNK = /<metadata[\s>/]|\b(inkscape|sodipodi|sketch|illustrator|serif):|xmlns:(inkscape|sodipodi|sketch)=|<!--\s*Generator:/i;
-export const ORIGINALS = '.optimarin/originals';
+export const ORIGINALS = '.repocheckup/originals';
 
-// sharp comes with next and many image tools; optimarin doesn't ship a native module of its own
+// sharp comes with next and many image tools; repocheckup doesn't ship a native module of its own
 function loadSharp(root: string): ((input: Buffer) => any) | null {
   for (const from of [join(root, 'package.json'), import.meta.url]) {
     try {

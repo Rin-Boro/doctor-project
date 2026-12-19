@@ -63,7 +63,7 @@ export const RU_RULES: [RegExp, To][] = [
   exact('No secrets in code', 'Секретов в коде нет'),
   exact('No secrets in git history', 'Секретов в истории git нет'),
   exact('No stray folders', 'Лишних папок нет'),
-  exact('No structure rules (run optimarin init to set them up)', 'Нет правил структуры (настроить: optimarin init)'),
+  exact('No structure rules (run repocheckup init to set them up)', 'Нет правил структуры (настроить: repocheckup init)'),
   exact('No Supabase config', 'Нет конфига Supabase'),
   exact('No Supabase migrations', 'Нет миграций Supabase'),
   exact('Not a Supabase project', 'Не Supabase-проект'),
@@ -258,9 +258,9 @@ export const RU_RULES: [RegExp, To][] = [
     'Замените $1: исправлений для них больше не будет, включая исправления безопасности',
   ],
   [
-    /^Resize and clean up images \((\d+) files?\): optimarin fix does it and keeps the originals$/,
+    /^Resize and clean up images \((\d+) files?\): repocheckup fix does it and keeps the originals$/,
     (_, x) =>
-      `Уменьшите и почистите картинки (${x} ${ru(Number(x), 'файл', 'файла', 'файлов')}): optimarin fix сделает это и сохранит оригиналы`,
+      `Уменьшите и почистите картинки (${x} ${ru(Number(x), 'файл', 'файла', 'файлов')}): repocheckup fix сделает это и сохранит оригиналы`,
   ],
   [/^Compress (\d+) assets? \((.+)\): convert fonts to woff2, images to (.+)$/, 'Сожмите файлы ($1, $2): шрифты в woff2, картинки в $3'],
 

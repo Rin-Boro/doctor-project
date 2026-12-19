@@ -71,7 +71,7 @@ function safe<A>(fn: (args: A) => Promise<ReturnType<typeof reply>>) {
 }
 
 export function createServer(version: string): McpServer {
-  const server = new McpServer({ name: 'optimarin', version });
+  const server = new McpServer({ name: 'repocheckup', version });
 
   server.registerTool(
     'check',
@@ -129,7 +129,7 @@ export function createServer(version: string): McpServer {
       if (!s)
         return reply({
           rules: null,
-          note: 'No structure rules for this project. `npx optimarin init` infers them from the current layout.',
+          note: 'No structure rules for this project. `npx repocheckup init` infers them from the current layout.',
         });
       const layers = Object.fromEntries(s.layers.map((l) => [l, s.baseOf(l)]));
       const placement = s.rules.flatMap((r) => ('kind' in r ? [{ kind: r.kind, in: r.in.map((l) => s.baseOf(l)) }] : []));
@@ -210,7 +210,7 @@ export function createServer(version: string): McpServer {
     {
       title: 'Plan or apply safe fixes',
       description:
-        'Lists fixes optimarin can make on its own (.gitignore, untracked .env, .nvmrc, .env.example, unused dependencies, moving misplaced files with their imports). With apply: true it applies the safe ones, or the ones picked by index. Applying needs a clean git tree.',
+        'Lists fixes repocheckup can make on its own (.gitignore, untracked .env, .nvmrc, .env.example, unused dependencies, moving misplaced files with their imports). With apply: true it applies the safe ones, or the ones picked by index. Applying needs a clean git tree.',
       inputSchema: {
         dir: dirArg,
         apply: z.boolean().optional().describe('Apply instead of only listing. Default false'),

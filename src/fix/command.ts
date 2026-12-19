@@ -62,11 +62,11 @@ export async function fixCommand(opts: FixOptions) {
   }
   if (!fixes.length) {
     if (!opts.json)
-      console.log(`\n  ${pc.green('Nothing optimarin can fix on its own.')} The rest of the report needs a human (or an agent).\n`);
+      console.log(`\n  ${pc.green('Nothing repocheckup can fix on its own.')} The rest of the report needs a human (or an agent).\n`);
     return;
   }
   if (!opts.json) {
-    console.log(`\n  ${pc.bold('🩺 Optimarin')}  fix ${pc.dim(`(health ${before.score}/100)`)}\n`);
+    console.log(`\n  ${pc.bold('🩺 RepoCheckup')}  fix ${pc.dim(`(health ${before.score}/100)`)}\n`);
     show(fixes);
   }
   if (opts.dryRun) return;

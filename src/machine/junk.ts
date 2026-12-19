@@ -12,7 +12,7 @@ export interface Junk {
   // what clearing it frees; 0 when that can't be known
   bytes: number;
   lines: string[];
-  // folders optimarin deletes itself on --clean
+  // folders repocheckup deletes itself on --clean
   dirs?: string[];
   // a running command that mentions one of these blocks the deletion
   guard?: string[];
@@ -123,7 +123,7 @@ function target(link: string): string {
 interface Manager {
   tool: string;
   dir: string;
-  // the version folder optimarin deletes
+  // the version folder repocheckup deletes
   folder: (name: string) => string;
   // versions the tool would switch to by default
   defaults: () => string;

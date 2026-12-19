@@ -28,7 +28,7 @@ export function sendNotification(title: string, body: string): Promise<void> {
             ['-e', 'on run argv', '-e', 'display notification (item 2 of argv) with title (item 1 of argv)', '-e', 'end run', title, body],
             process.env,
           ]
-        : ['notify-send', ['--app-name=Optimarin', title, body], process.env];
+        : ['notify-send', ['--app-name=RepoCheckup', title, body], process.env];
   return new Promise((resolve, reject) =>
     execFile(cmd, args, { env, windowsHide: true, timeout: 15_000 }, (err) => (err ? reject(err) : resolve())),
   );
@@ -62,7 +62,7 @@ export function alertsFor(input: { apps: NodeApp[]; free: number; total: number;
     out.push({
       key: 'memory',
       title: `Memory is running out: ${bytes(free)} free`,
-      body: `Node takes ${bytes(nodeRss)}${top ? `, most of it ${name(top)} with ${bytes(top.rss)}` : ''}. npx optimarin machine --clean`,
+      body: `Node takes ${bytes(nodeRss)}${top ? `, most of it ${name(top)} with ${bytes(top.rss)}` : ''}. npx repocheckup machine --clean`,
     });
   }
   // once memory is fine again, the next shortage is news
@@ -74,7 +74,7 @@ export function alertsFor(input: { apps: NodeApp[]; free: number; total: number;
     out.push({
       key: fresh.map((a) => `abandoned:${a.pid}`).join(','),
       title: `${plural(fresh.length, 'abandoned node process')}, ${bytes(rss)}`,
-      body: `${list(fresh.map(name), 3)}: ${fresh[0].reasons[0]}. npx optimarin machine --clean`,
+      body: `${list(fresh.map(name), 3)}: ${fresh[0].reasons[0]}. npx repocheckup machine --clean`,
     });
   }
 
@@ -83,7 +83,7 @@ export function alertsFor(input: { apps: NodeApp[]; free: number; total: number;
     out.push({
       key: `big:${a.pid}`,
       title: `${name(a)} uses ${bytes(a.rss)}`,
-      body: 'Restart it if it keeps growing. npx optimarin machine --watch',
+      body: 'Restart it if it keeps growing. npx repocheckup machine --watch',
     });
   }
   for (const alert of out) for (const k of alert.key.split(',')) state.sent.set(k, now);
@@ -92,7 +92,7 @@ export function alertsFor(input: { apps: NodeApp[]; free: number; total: number;
 
 export async function notifyCommand(opts: { interval?: string; test?: boolean; deps?: boolean; dir?: string }) {
   if (opts.test) {
-    await sendNotification('Optimarin', 'Notifications work. This is how an alert will look.').catch((err: Error) => {
+    await sendNotification('RepoCheckup', 'Notifications work. This is how an alert will look.').catch((err: Error) => {
       console.error(`Couldn't show a notification: ${err.message.split('\n')[0]}`);
       process.exit(1);
     });

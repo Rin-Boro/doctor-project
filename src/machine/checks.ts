@@ -5,7 +5,7 @@ import type { Check } from '../types.js';
 import { bytes, list, plural } from '../util.js';
 import { ago, bunch, scanMachine, type NodeApp } from './scan.js';
 
-const CLEAN = 'npx optimarin machine --clean';
+const CLEAN = 'npx repocheckup machine --clean';
 
 function appLine(app: NodeApp, now: number): string {
   const where = app.project ? ` in ${basename(app.project)}` : '';
@@ -82,7 +82,7 @@ export const memory: Check = {
         heavy.map((a) => `${a.label} ${bytes(a.rss)}`),
         3,
       )}`,
-      command: 'npx optimarin machine',
+      command: 'npx repocheckup machine',
       minutes: 1,
       score: share >= 50 ? 0 : 0.5,
     };

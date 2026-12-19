@@ -11,7 +11,7 @@ setInterval(() => port.postMessage({ type: 'ping' }), 1000).unref();
 const ctx = await createContext(root, { quick });
 const checks = ids.map((id) => [...CHECKS, ...MACHINE_CHECKS].find((c) => c.id === id)!).filter(Boolean);
 // lets the tests make a check hang the way a runaway regex does
-const stall = process.env.OPTIMARIN_STALL;
+const stall = process.env.REPOCHECKUP_STALL;
 for (const [i, c] of checks.entries()) {
   if (c.id === stall)
     checks[i] = {

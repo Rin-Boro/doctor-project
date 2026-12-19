@@ -85,7 +85,7 @@ export const deadCode: Check = {
       advice: files.length ? `Delete ${plural(files.length, 'unused file')}` : undefined,
       // a handful is easy to look over; a long list goes through fix, which shows it first.
       // Not knip --fix: without the entries added here it would delete Deno tests and scripts
-      command: !files.length ? undefined : files.length <= 3 ? `${ctx.git ? 'git rm' : 'rm'} ${files.join(' ')}` : 'npx optimarin fix',
+      command: !files.length ? undefined : files.length <= 3 ? `${ctx.git ? 'git rm' : 'rm'} ${files.join(' ')}` : 'npx repocheckup fix',
       minutes: files.length ? 3 + files.length : 0,
       score: Math.max(0, 1 - files.length * 0.05 - exports.length * 0.01),
     };

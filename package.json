@@ -1,16 +1,16 @@
 {
-  "name": "optimarin",
+  "name": "repocheckup",
   "version": "0.1.0",
   "description": "Health check for JS/TS projects: code, repo and the machine you develop on.",
   "type": "module",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Rin-Boro/optimarin.git"
+    "url": "git+https://github.com/Rin-Boro/repocheckup.git"
   },
-  "homepage": "https://github.com/Rin-Boro/optimarin#readme",
-  "bugs": "https://github.com/Rin-Boro/optimarin/issues",
+  "homepage": "https://github.com/Rin-Boro/repocheckup#readme",
+  "bugs": "https://github.com/Rin-Boro/repocheckup/issues",
   "bin": {
-    "optimarin": "dist/cli.js"
+    "repocheckup": "dist/cli.js"
   },
   "files": [
     "dist"
@@ -30,6 +30,9 @@
   "keywords": [
     "cli",
     "health",
+    "checkup",
+    "doctor",
+    "project-health",
     "lint",
     "dependencies",
     "circular",
@@ -40,7 +43,8 @@
     "nextjs",
     "nestjs",
     "mcp",
-    "node-processes"
+    "node-processes",
+    "ai-agents"
   ],
   "license": "MIT",
   "dependencies": {

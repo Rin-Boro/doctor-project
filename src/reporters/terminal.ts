@@ -71,7 +71,7 @@ export function renderTerminal(report: Report, opts: { verbose?: boolean; top?: 
   const out: string[] = [''];
 
   const stack = report.stack.length ? pc.dim(` (${report.stack.join(', ')})`) : '';
-  out.push(`  ${pc.bold('🩺 Optimarin')}  ${report.name}${stack}`, '');
+  out.push(`  ${pc.bold('🩺 RepoCheckup')}  ${report.name}${stack}`, '');
   for (const note of report.notes) out.push(pc.dim(`  ${tr(note)}`), '');
   const trend = opts.trend ? `  ${change(opts.trend.delta)} ${pc.dim(`${t('since')} ${opts.trend.since}`)}` : '';
   out.push(`  ${pc.bold(t('Health'))}  ${colorFor(report.score)(pc.bold(`${report.score}/100`))}  ${bar(report.score)}${trend}`, '');
@@ -107,7 +107,7 @@ export function renderTerminal(report: Report, opts: { verbose?: boolean; top?: 
 }
 
 export function renderDiff(d: Diff): string {
-  const out: string[] = ['', `  ${pc.bold('🩺 Optimarin')}  ${d.after.name} ${pc.dim(`${t('compared with')} ${d.base}`)}`, ''];
+  const out: string[] = ['', `  ${pc.bold('🩺 RepoCheckup')}  ${d.after.name} ${pc.dim(`${t('compared with')} ${d.base}`)}`, ''];
   out.push(`  ${pc.bold(t('Health'))}  ${d.before.score} → ${colorFor(d.after.score)(pc.bold(String(d.after.score)))}  ${change(d.delta)}`);
   for (const level of Object.keys(LEVEL_NAMES) as Level[]) {
     const a = d.before.levels[level];
@@ -139,7 +139,7 @@ export function renderDiff(d: Diff): string {
 }
 
 export function renderWorkspace(ws: Workspace, opts: { reports?: string } = {}): string {
-  const out: string[] = ['', `  ${pc.bold('🩺 Optimarin')}  ${ws.root} ${pc.dim(`(${count(ws.projects.length, 'project')})`)}`, ''];
+  const out: string[] = ['', `  ${pc.bold('🩺 RepoCheckup')}  ${ws.root} ${pc.dim(`(${count(ws.projects.length, 'project')})`)}`, ''];
   const width = Math.max(...ws.projects.map((p) => p.path.length), 7);
   const cell = (n: number | null | undefined) => (n == null ? pc.dim('  –') : colorFor(n)(String(n).padStart(3)));
   out.push(pc.dim(`    ${t('Project').padEnd(width)}  ${t('Health')}  ${t('Code')}  ${t('Repo')}  ${t('Top problem')}`));
@@ -187,7 +187,7 @@ export function renderWorkspace(ws: Workspace, opts: { reports?: string } = {}):
     pc.dim(
       opts.reports
         ? `  ${t('Reports for each project')}: ${opts.reports}`
-        : `  ${t('Details per project: optimarin <dir>/<project>, or --html for one page each')}`,
+        : `  ${t('Details per project: repocheckup <dir>/<project>, or --html for one page each')}`,
     ),
   );
   out.push(pc.dim(`  ${t('checked in')} ${secs(ws.ms)}`), '');

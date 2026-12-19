@@ -15,7 +15,7 @@ const project = () =>
   fixture(
     {
       'package.json': { name: 'app', type: 'module' },
-      '.gitignore': 'node_modules\n.optimarin\n',
+      '.gitignore': 'node_modules\n.repocheckup\n',
       'src/index.ts': "import { a } from './a';\nconsole.log(a);\n",
       'src/a.ts': "import { b } from './b';\nexport const a = b + 1;\n",
       'src/b.ts': 'export const b = 1;\n',
@@ -42,7 +42,7 @@ describe('diff', () => {
     expect(worktrees).toHaveLength(1);
 
     const md = renderDiffMarkdown(d);
-    expect(md.startsWith(`${MARKER}\n## 🩺 Optimarin: ${d.after.score}/100`)).toBe(true);
+    expect(md.startsWith(`${MARKER}\n## 🩺 RepoCheckup: ${d.after.score}/100`)).toBe(true);
     expect(md).toContain('### Got worse');
   }, 120_000);
 
@@ -56,7 +56,7 @@ describe('reports for CI', () => {
   it('renders markdown, a badge and a history', async () => {
     const root = project();
     const report = await diagnose(root, { quick: true, machine: false });
-    expect(renderMarkdown(report).split('\n').slice(0, 2)).toEqual([MARKER, `## 🩺 Optimarin: ${report.score}/100`]);
+    expect(renderMarkdown(report).split('\n').slice(0, 2)).toEqual([MARKER, `## 🩺 RepoCheckup: ${report.score}/100`]);
 
     expect(badge(91)).toEqual({ schemaVersion: 1, label: 'health', message: '91/100', color: 'brightgreen' });
     expect(badge(65).color).toBe('yellow');
