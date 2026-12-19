@@ -81,6 +81,13 @@ export function parseClock(s: string): number {
   return Number(days) * 86400 + (parts[0] ?? 0) + (parts[1] ?? 0) * 60 + (parts[2] ?? 0) * 3600;
 }
 
+// linux reports the main thread's name, and node 24 calls it MainThread; the program is in the command line
+export function nameOf(comm: string, cmd?: string): string {
+  const exe = cmd?.split(' ')[0];
+  if (exe && NODE_LIKE.test(basename(exe)) && !NODE_LIKE.test(basename(comm))) return basename(exe);
+  return basename(comm);
+}
+
 async function unixProcs(light: boolean): Promise<Proc[]> {
   const opts = { cwd: process.cwd(), timeout: 15_000 };
   // comm can contain spaces on mac, so it goes last and the full command comes from a second call.
@@ -107,7 +114,7 @@ async function unixProcs(light: boolean): Promise<Proc[]> {
       rss: Number(m[3]) * 1024,
       started: now - parseClock(m[4]) * 1000,
       cpu: parseClock(m[5]),
-      name: basename(m[6].trim()),
+      name: nameOf(m[6].trim(), commands.get(pid)),
       cmd: commands.get(pid),
     });
   }

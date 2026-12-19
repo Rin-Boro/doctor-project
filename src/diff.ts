@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readdirSync, rmSync, symlinkSync, unlinkSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, realpathSync, rmSync, symlinkSync, unlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { diagnose, type Report } from './doctor.js';
@@ -62,7 +62,15 @@ async function diagnoseAt(root: string, ref: string, opts: { quick?: boolean }):
   const tmp = mkdtempSync(join(tmpdir(), 'optimarin-base-'));
   const add = await git(top, 'worktree', 'add', '--detach', tmp, ref);
   if (add.code !== 0) throw new Error(`git worktree add failed: ${add.stderr.trim()}`);
-  const base = join(tmp, relative(top, root));
+  // git answers with the real path (/private/var on a mac, the long name for C:\Users\RUNNER~1)
+  const real = (p: string) => {
+    try {
+      return realpathSync.native(p);
+    } catch {
+      return p;
+    }
+  };
+  const base = join(tmp, relative(real(top), real(root)));
   const links: string[] = [];
   try {
     for (const rel of moduleDirs(root)) {

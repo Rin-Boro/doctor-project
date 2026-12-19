@@ -5,7 +5,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { parseAge } from '../src/machine/command.js';
 import { staleProjects } from '../src/machine/modules.js';
 import { identify, scanMachine } from '../src/machine/scan.js';
-import { parseClock, type Proc } from '../src/machine/snapshot.js';
+import { nameOf, parseClock, type Proc } from '../src/machine/snapshot.js';
 import { stopApps } from '../src/machine/stop.js';
 import { cleanup, fixture } from './helpers.js';
 
@@ -38,6 +38,12 @@ describe('process descriptions', () => {
     expect(parseClock('01:02:03')).toBe(3723);
     expect(parseClock('2-01:00:00')).toBe(2 * 86400 + 3600);
     expect(parseClock('0:01.50')).toBe(1.5);
+  });
+
+  it('names node by its program when linux shows the thread name', () => {
+    expect(nameOf('MainThread', '/opt/node/24/bin/node -e x')).toBe('node');
+    expect(nameOf('node', '/usr/bin/node server.js')).toBe('node');
+    expect(nameOf('python3', '/usr/bin/python3 app.py')).toBe('python3');
   });
 
   it('parses ages', () => {
