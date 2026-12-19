@@ -57,6 +57,7 @@ Each recommendation shows how many points it brings back, and they're sorted so 
 - tests: runner, test files, `test` script
 - project structure: components in the wrong folder, imports going the wrong way between layers, file naming, stray folders like `utils2` (see below)
 - performance: dependencies with lighter alternatives (moment, the whole of lodash, aws-sdk v2), dev tools in `dependencies`, files over 1000 lines, oversized images, videos and fonts
+- images: wider than 3840px, or three times wider than where `<img width>` shows them, `<Image fill>` without `sizes`, SVGs full of editor metadata or with a raster image inside, Google Fonts loaded from their servers in a Next.js app, `@font-face` without `font-display`, a family shipped in five or more files
 - bundle size: initial JS of an existing production build (Next.js per route, Vite and other static builds by what `index.html` loads), gzipped
 - React render loops: `setState` called while rendering, an effect without dependencies that sets state, an effect that sets the very value it depends on, a component that renders itself with nothing to stop it
 - requests in loops: `await fetch`, `prisma.x.findUnique` and the like once per item of a collection (the N+1 problem); retry loops are left alone
@@ -273,6 +274,8 @@ You pick what to apply; `●` are picked by default, `○` (deleting files, movi
 
 Moving a file rewrites every import of it: relative paths, tsconfig aliases like `@/`, `.js` specifiers for `.ts` files, `vi.mock` and dynamic imports, and the moved file's own imports. It's a `git mv`, so history follows the file.
 
+Images over 300 KB or wider than 3840px can be compressed in place (`○`): same file names and formats, so nothing in the code changes, oversized ones scaled down to 3840px, PNGs palettized, JPEGs through mozjpeg. A file is only replaced when that saves at least 5%, and the original is kept in `.repodoctor/originals/` (added to `.gitignore`). It uses the project's own `sharp`, which Next.js projects already have. SVGs with editor metadata go through `svgo`.
+
 `fix` refuses to run with uncommitted changes, so everything it did is right there in `git diff`.
 
 ## Options
@@ -318,7 +321,7 @@ Some findings are fine for your project: generated code, a vendored library, a d
 
 `ignore` leaves files out of every check. Under `checks`, `"off"` drops a check from the score, and `ignore` hides its issues in matching files; the check's score goes up by their share. Check ids:
 
-- project: `typescript`, `lint`, `formatter`, `deps-installed`, `deps-outdated`, `deps-deprecated`, `deprecated-apis`, `legacy-apis`, `node-eol`, `deps-unused`, `circular`, `dead-code`, `duplicates`, `structure-placement`, `structure-boundaries`, `structure-naming`, `structure-drift`, `unlinked-pages`, `leftovers`, `async-errors`, `env-validation`, `env-example`, `vulnerabilities`, `lockfile`, `tests`, `heavy-deps`, `dev-in-deps`, `bundle`, `big-files`, `assets`, `render-loops`, `queries-in-loops`, `pagination`, `prisma-indexes`, `nextjs`, `build-time`, `test-time`, `dev-server`
+- project: `typescript`, `lint`, `formatter`, `deps-installed`, `deps-outdated`, `deps-deprecated`, `deprecated-apis`, `legacy-apis`, `node-eol`, `deps-unused`, `circular`, `dead-code`, `duplicates`, `structure-placement`, `structure-boundaries`, `structure-naming`, `structure-drift`, `unlinked-pages`, `leftovers`, `async-errors`, `env-validation`, `env-example`, `vulnerabilities`, `lockfile`, `tests`, `heavy-deps`, `dev-in-deps`, `bundle`, `big-files`, `assets`, `media`, `render-loops`, `queries-in-loops`, `pagination`, `prisma-indexes`, `nextjs`, `build-time`, `test-time`, `dev-server`
 - repo: `git`, `gitignore`, `secrets`, `history-secrets`, `committed-env`, `large-files`, `readme`, `license`, `ci`, `merged-branches`, `dependency-updates`
 - machine: `processes`, `memory`, `ports`
 

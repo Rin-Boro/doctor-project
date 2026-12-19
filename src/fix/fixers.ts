@@ -9,6 +9,7 @@ import { run } from '../exec.js';
 import { ignoreGaps } from '../repo/checks.js';
 import { misplaced } from '../structure/checks.js';
 import { list, plural } from '../util.js';
+import { imageFixes } from './images.js';
 import { Mover } from './move.js';
 
 export interface Fix {
@@ -209,5 +210,6 @@ export async function planFixes(ctx: Context): Promise<Fix[]> {
     ...(await devTools(ctx)),
     ...(await unusedDeps(ctx)),
     ...placement(ctx),
+    ...imageFixes(ctx),
   ];
 }

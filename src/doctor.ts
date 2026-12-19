@@ -6,6 +6,7 @@ import * as code from './checks/code.js';
 import * as deprecated from './checks/deprecated.js';
 import * as deps from './checks/dependencies.js';
 import * as hygiene from './checks/hygiene.js';
+import * as mediaChecks from './checks/media.js';
 import * as measure from './checks/measure.js';
 import * as next from './checks/next.js';
 import * as nodeChecks from './checks/node.js';
@@ -54,6 +55,7 @@ export const CHECKS: Check[] = [
   perf.bundle,
   perf.bigFiles,
   perf.assets,
+  mediaChecks.media,
   code.renderLoopsCheck,
   code.requestsInLoops,
   code.pagination,
