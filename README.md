@@ -58,6 +58,11 @@ Each recommendation shows how many points it brings back, and they're sorted so 
 - project structure: components in the wrong folder, imports going the wrong way between layers, file naming, stray folders like `utils2` (see below)
 - performance: dependencies with lighter alternatives (moment, the whole of lodash, aws-sdk v2), dev tools in `dependencies`, files over 1000 lines, oversized images, videos and fonts
 - images: wider than 3840px, or three times wider than where `<img width>` shows them, `<Image fill>` without `sizes`, SVGs full of editor metadata or with a raster image inside, Google Fonts loaded from their servers in a Next.js app, `@font-face` without `font-display`, a family shipped in five or more files
+- heavy libraries loaded with the page instead of on demand (charts, code and rich text editors, three.js, Pixi, maps, PDF, spreadsheets, Mermaid, Shiki), unless something already loads them with `dynamic()` or `lazy()`; `import * as Icons` from icon sets
+- barrel `index.ts` files re-exporting dozens of modules that many files import through
+- `fetch` in Next.js 15+ server components with no cache options: it runs on every request
+- context providers with `value={{ ... }}` and new objects or functions passed to `memo` components, which re-render everything they were meant to spare
+- GraphQL field resolvers that query once per parent (N+1) when DataLoader isn't used
 - bundle size: initial JS of an existing production build (Next.js per route, Vite and other static builds by what `index.html` loads), gzipped
 - React render loops: `setState` called while rendering, an effect without dependencies that sets state, an effect that sets the very value it depends on, a component that renders itself with nothing to stop it
 - requests in loops: `await fetch`, `prisma.x.findUnique` and the like once per item of a collection (the N+1 problem); retry loops are left alone
@@ -321,7 +326,7 @@ Some findings are fine for your project: generated code, a vendored library, a d
 
 `ignore` leaves files out of every check. Under `checks`, `"off"` drops a check from the score, and `ignore` hides its issues in matching files; the check's score goes up by their share. Check ids:
 
-- project: `typescript`, `lint`, `formatter`, `deps-installed`, `deps-outdated`, `deps-deprecated`, `deprecated-apis`, `legacy-apis`, `node-eol`, `deps-unused`, `circular`, `dead-code`, `duplicates`, `structure-placement`, `structure-boundaries`, `structure-naming`, `structure-drift`, `unlinked-pages`, `leftovers`, `async-errors`, `env-validation`, `env-example`, `vulnerabilities`, `lockfile`, `tests`, `heavy-deps`, `dev-in-deps`, `bundle`, `big-files`, `assets`, `media`, `render-loops`, `queries-in-loops`, `pagination`, `prisma-indexes`, `nextjs`, `build-time`, `test-time`, `dev-server`
+- project: `typescript`, `lint`, `formatter`, `deps-installed`, `deps-outdated`, `deps-deprecated`, `deprecated-apis`, `legacy-apis`, `node-eol`, `deps-unused`, `circular`, `dead-code`, `duplicates`, `structure-placement`, `structure-boundaries`, `structure-naming`, `structure-drift`, `unlinked-pages`, `leftovers`, `async-errors`, `env-validation`, `env-example`, `vulnerabilities`, `lockfile`, `tests`, `heavy-deps`, `dev-in-deps`, `bundle`, `big-files`, `assets`, `media`, `heavy-imports`, `barrels`, `next-fetch-cache`, `memo-breakers`, `graphql-n-plus-one`, `render-loops`, `queries-in-loops`, `pagination`, `prisma-indexes`, `nextjs`, `build-time`, `test-time`, `dev-server`
 - repo: `git`, `gitignore`, `secrets`, `history-secrets`, `committed-env`, `large-files`, `readme`, `license`, `ci`, `merged-branches`, `dependency-updates`
 - machine: `processes`, `memory`, `ports`
 

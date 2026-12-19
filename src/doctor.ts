@@ -10,6 +10,7 @@ import * as mediaChecks from './checks/media.js';
 import * as measure from './checks/measure.js';
 import * as next from './checks/next.js';
 import * as nodeChecks from './checks/node.js';
+import * as optimize from './checks/optimize.js';
 import * as perf from './checks/performance.js';
 import * as prisma from './checks/prisma.js';
 import * as quality from './checks/quality.js';
@@ -61,6 +62,11 @@ export const CHECKS: Check[] = [
   code.pagination,
   prisma.prismaIndexes,
   next.nextPractices,
+  optimize.heavyClientImports,
+  optimize.barrels,
+  optimize.nextFetchCache,
+  optimize.memoBreakers,
+  optimize.graphqlNPlusOne,
   measure.buildTime,
   measure.testTime,
   measure.devServer,

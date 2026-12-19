@@ -100,7 +100,8 @@ const stringAttr = (el: ts.JsxOpeningLikeElement, name: string, sf: ts.SourceFil
   return undefined;
 };
 
-const SVG_JUNK = /<metadata[\s>/]|\b(inkscape|sodipodi|sketch|illustrator|serif):|xmlns:(inkscape|sodipodi|sketch)=|<!--\s*Generator:|data:image\/(png|jpe?g);base64/i;
+const SVG_JUNK =
+  /<metadata[\s>/]|\b(inkscape|sodipodi|sketch|illustrator|serif):|xmlns:(inkscape|sodipodi|sketch)=|<!--\s*Generator:|data:image\/(png|jpe?g);base64/i;
 
 export const media: Check = {
   id: 'media',
