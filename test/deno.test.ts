@@ -14,7 +14,7 @@ describe('deno', () => {
         'package.json': { name: 'a' },
         'supabase/functions/_shared/a_test.ts': 'Deno.test("a", () => {});\n',
         'tests/b.test.ts': 'import { x } from "../supabase/functions/_shared/b.ts";\nDeno.test("b", () => x());\n',
-        'src/c.test.ts': 'import { it } from "vitest";\nit("c", () => {});\n',
+        'src/c.test.ts': 'import { it } from "vitest";\nit("c", () => fixture(\'Deno.test("x", f)\'));\n',
       }),
     );
     expect(denoTests(ctx).sort()).toEqual(['supabase/functions/_shared/a_test.ts', 'tests/b.test.ts']);

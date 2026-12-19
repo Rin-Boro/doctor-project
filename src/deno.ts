@@ -7,11 +7,13 @@ const MAPS = /(^|\/)(deno\.jsonc?|import[_-]map\.json)$/;
 const CI_FILES =
   /^(\.github\/workflows\/.+\.ya?ml|\.gitlab-ci\.yml|\.circleci\/.+\.ya?ml|azure-pipelines\.yml|bitbucket-pipelines\.yml|\.drone\.yml)$/;
 
+// a test for another runner may still mention Deno.test, in a fixture for one
+const OTHER_RUNNER = /from\s+['"](vitest|@jest\/globals|node:test|mocha|ava|bun:test)['"]/;
+const callsDenoTest = (text: string) => text.includes('Deno.test(') && !OTHER_RUNNER.test(text);
+
 // x_test.ts, and test files that call Deno.test: tests/x.test.ts run by deno, which vitest or jest never pick up
 export function denoTests(ctx: Context): string[] {
-  return ctx.files.filter(
-    (f) => CODE.test(f) && (/_test\.[cm]?[jt]sx?$/.test(f) || (TEST_RE.test(f) && readText(ctx, f).includes('Deno.test('))),
-  );
+  return ctx.files.filter((f) => CODE.test(f) && (/_test\.[cm]?[jt]sx?$/.test(f) || (TEST_RE.test(f) && callsDenoTest(readText(ctx, f)))));
 }
 
 function readJsonc(ctx: Context, file: string): any {

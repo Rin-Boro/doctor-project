@@ -7,7 +7,7 @@ import { compare, parse, sameLine, satisfies } from '../semver.js';
 import { list, plural } from '../util.js';
 import type { Fix } from './fixers.js';
 
-export interface Bump {
+interface Bump {
   name: string;
   from: string;
   to: string;

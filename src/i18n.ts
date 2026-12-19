@@ -165,8 +165,7 @@ export function t(text: string, vars: Record<string, string | number> = {}): str
 }
 
 type Rule = [RegExp, string | ((...m: string[]) => string)];
-let rules: Rule[] = RU_RULES;
-export const addRules = (list: Rule[]) => (rules = [...rules, ...list]);
+const rules: Rule[] = RU_RULES;
 
 // a sentence a check wrote: the known phrases in it are swapped, file names and numbers stay as they are
 export function tr(text: string | undefined): string {
