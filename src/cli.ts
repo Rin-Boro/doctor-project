@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import cac from 'cac';
 import pc from 'picocolors';
 import { CONFIG_FILE } from './config.js';
@@ -11,17 +11,18 @@ import { readHistory, saveHistory, trendOf } from './history.js';
 import { fixCommand } from './fix/command.js';
 import { machineCommand } from './machine/command.js';
 import { serve } from './mcp.js';
-import { renderDiffHtml, renderHtml } from './reporters/html.js';
+import { renderDiffHtml, renderHtml, renderWorkspaceHtml } from './reporters/html.js';
 import { badge, renderDiffMarkdown, renderMarkdown } from './reporters/markdown.js';
-import { renderDiff, renderTerminal } from './reporters/terminal.js';
+import { renderDiff, renderTerminal, renderWorkspace } from './reporters/terminal.js';
 import * as layout from './structure/checks.js';
 import { inferStructure } from './structure/infer.js';
+import { checkWorkspace, isWorkspace } from './workspace.js';
 
 const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 const cli = cac('repodoctor');
 
 cli
-  .command('[dir]', 'Check project health')
+  .command('[dir]', 'Check project health; a folder of projects gets a summary of all of them')
   .option('--json', 'Print the report as JSON')
   .option('--md', 'Print the report as markdown (for PR comments and job summaries)')
   .option('--save', 'Add the result to .repodoctor/history.json and show the trend')
@@ -38,6 +39,10 @@ cli
     if (!existsSync(root)) {
       console.error(`No such directory: ${root}`);
       process.exit(2);
+    }
+    if (isWorkspace(root)) {
+      await workspaceCommand(root, opts);
+      return;
     }
     const report = await diagnose(root, { quick: opts.quick, measure: opts.measure, machine: opts.machine === false ? false : undefined });
 
@@ -57,6 +62,34 @@ cli
     const min = Number(opts.minScore);
     if (opts.minScore !== undefined && report.score < min) process.exitCode = 1;
   });
+
+async function workspaceCommand(root: string, opts: { json?: boolean; html?: string; quick?: boolean; minScore?: string }) {
+  const tty = process.stderr.isTTY && !opts.json;
+  const ws = await checkWorkspace(root, {
+    quick: opts.quick,
+    onProject: (p, i, total) => tty && process.stderr.write(`\r\x1b[K  checking ${i + 1}/${total} ${p.path}…`),
+  });
+  if (tty) process.stderr.write('\r\x1b[K');
+
+  let reports: string | undefined;
+  if (opts.html) {
+    const out = resolve(opts.html);
+    const stem = basename(out).replace(/\.html?$/i, '');
+    const files = new Map<string, string>();
+    for (const p of ws.projects) {
+      const file = `${stem}-${p.path.replace(/[^\w.-]+/g, '-')}.html`;
+      writeFileSync(join(dirname(out), file), renderHtml(p.report));
+      files.set(p.path, file);
+    }
+    writeFileSync(out, renderWorkspaceHtml(ws, files));
+    reports = `${out} (and ${files.size} pages next to it)`;
+  }
+  if (opts.json) process.stdout.write(`${JSON.stringify({ version, ...ws }, null, 2)}\n`);
+  else console.log(renderWorkspace(ws, { reports }));
+
+  const lowest = Math.min(...ws.projects.map((p) => p.report.score));
+  if (opts.minScore !== undefined && lowest < Number(opts.minScore)) process.exitCode = 1;
+}
 
 cli
   .command('init [dir]', `Infer structure rules from the project and write ${CONFIG_FILE}`)

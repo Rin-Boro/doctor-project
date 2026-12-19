@@ -3,6 +3,7 @@ import type { Diff } from '../diff.js';
 import type { Report } from '../doctor.js';
 import type { Trend } from '../history.js';
 import type { CheckOutcome, Level } from '../types.js';
+import type { Workspace } from '../workspace.js';
 
 const LEVEL_NAMES: Record<Level, string> = { project: 'Project', repo: 'Repository', machine: 'Machine' };
 const MAX_ISSUES = 8;
@@ -114,5 +115,59 @@ export function renderDiff(d: Diff): string {
     out.push('');
   }
   if (!d.worse.length && !d.added.length && !d.better.length && !d.fixed.length) out.push(`  ${pc.dim('No changes in health.')}`, '');
+  return out.join('\n');
+}
+
+export function renderWorkspace(ws: Workspace, opts: { reports?: string } = {}): string {
+  const out: string[] = ['', `  ${pc.bold('🩺 RepoDoctor')}  ${ws.root} ${pc.dim(`(${ws.projects.length} projects)`)}`, ''];
+  const width = Math.max(...ws.projects.map((p) => p.path.length), 7);
+  const cell = (n: number | null | undefined) => (n == null ? pc.dim('  –') : colorFor(n)(String(n).padStart(3)));
+  out.push(pc.dim(`    ${'Project'.padEnd(width)}  Health  Code  Repo  Top problem`));
+  for (const p of [...ws.projects].sort((a, b) => a.report.score - b.report.score)) {
+    const r = p.report;
+    const top = r.recommendations[0]?.text ?? 'nothing to fix';
+    const name = p.copyOf ? `${p.path}${pc.dim('*')}` : p.path;
+    const pad = ' '.repeat(Math.max(0, width - p.path.length - (p.copyOf ? 1 : 0)));
+    out.push(
+      `    ${name}${pad}    ${cell(r.score)}   ${cell(r.levels.project)}   ${cell(r.levels.repo)}  ${pc.dim(top.length > 70 ? `${top.slice(0, 69)}…` : top)}`,
+    );
+  }
+  const copies = ws.projects.filter((p) => p.copyOf);
+  if (copies.length)
+    out.push(pc.dim(`    * a clone of ${copies.map((c) => `${c.copyOf} (${c.path})`).join(', ')}: left out of the shared counts`));
+  out.push('');
+
+  const counted = ws.projects.filter((p) => !p.copyOf).length;
+  if (ws.vulnerable.length) {
+    out.push(`  ${pc.bold('Vulnerable packages')} ${pc.dim('critical and high, one upgrade each fixes every project')}`);
+    for (const v of ws.vulnerable.slice(0, 8)) {
+      const sev = v.severity === 'critical' ? pc.red(v.severity) : pc.yellow(v.severity);
+      out.push(`    ${sev.padEnd(18)} ${v.name.padEnd(24)} ${pc.dim(`${v.projects.length}/${counted}: ${v.projects.join(', ')}`)}`);
+    }
+    if (ws.vulnerable.length > 8) out.push(pc.dim(`    … and ${ws.vulnerable.length - 8} more`));
+    out.push('');
+  }
+  if (ws.shared.length) {
+    out.push(`  ${pc.bold('In several projects')} ${pc.dim('one decision for all of them')}`);
+    for (const s of ws.shared.slice(0, 12)) {
+      const mark = s.status === 'error' ? pc.red('✗') : pc.yellow('⚠');
+      out.push(`    ${mark} ${pc.dim(`${s.projects.length}/${counted}`)}  ${s.summary} ${pc.dim(`(${s.check})`)}`);
+    }
+    if (ws.shared.length > 12) out.push(pc.dim(`    … and ${ws.shared.length - 12} more`));
+    out.push('');
+  }
+  if (ws.skipped.length) {
+    const why = new Map<string, number>();
+    for (const s of ws.skipped) why.set(s.why, (why.get(s.why) ?? 0) + 1);
+    out.push(pc.dim(`  Skipped: ${[...why].map(([w, n]) => `${n} ${w}`).join(', ')}`));
+  }
+  out.push(
+    pc.dim(
+      opts.reports
+        ? `  Reports for each project: ${opts.reports}`
+        : '  Details per project: repodoctor <dir>/<project>, or --html for one page each',
+    ),
+  );
+  out.push(pc.dim(`  checked in ${(ws.ms / 1000).toFixed(1)}s`), '');
   return out.join('\n');
 }

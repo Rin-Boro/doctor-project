@@ -1,8 +1,10 @@
+import { basename } from 'node:path';
 import type { Diff } from '../diff.js';
 import type { Recommendation, Report } from '../doctor.js';
 import type { Entry } from '../history.js';
 import { categoryScores } from '../score.js';
 import type { Category, CheckOutcome, Issue, Level } from '../types.js';
+import type { Workspace } from '../workspace.js';
 import { duration } from './terminal.js';
 
 const LEVELS: [Level, string][] = [
@@ -196,6 +198,9 @@ pre { position: relative; margin: 8px 0 0; background: var(--code); border-radiu
 .hidden { display: none !important; }
 table { border-collapse: collapse; font-size: 14px; margin-top: 8px; }
 td, th { padding: 2px 16px 2px 0; text-align: left; }
+table.projects { width: 100%; }
+table.projects td, table.projects th { padding: 8px 16px 8px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+table.projects a { color: inherit; font-weight: 600; }
 th { color: var(--muted); font-weight: 500; }
 footer { color: var(--muted); font-size: 13px; text-align: center; margin-top: 24px; }
 `;
@@ -371,4 +376,46 @@ export function renderDiffHtml(d: Diff, generated = new Date()): string {
 ${sections.join('\n')}
 ${recommendations(d.after.recommendations, d.after.minutes)}`;
   return page(`${d.after.name}: ${d.after.score}/100 vs ${d.base}`, d.after.root, body, generated);
+}
+
+// one page over a folder of projects, linking to a report for each
+export function renderWorkspaceHtml(ws: Workspace, files: Map<string, string>, generated = new Date()): string {
+  const counted = ws.projects.filter((p) => !p.copyOf).length;
+  const avg = Math.round(ws.projects.filter((p) => !p.copyOf).reduce((s, p) => s + p.report.score, 0) / Math.max(1, counted));
+  const cell = (n: number | null | undefined) => (n == null ? '<td class="muted">–</td>' : `<td><b class="${tone(n)}">${n}</b></td>`);
+  const rows = [...ws.projects]
+    .sort((a, b) => a.report.score - b.report.score)
+    .map((p) => {
+      const file = files.get(p.path);
+      const name = file ? `<a href="${esc(file)}">${esc(p.path)}</a>` : esc(p.path);
+      const copy = p.copyOf ? ` <span class="muted">clone of ${esc(p.copyOf)}</span>` : '';
+      const top = p.report.recommendations[0];
+      return `<tr><td>${name}${copy}<div class="muted">${esc(p.report.stack.join(' · '))}</div></td>${cell(p.report.score)}${cell(p.report.levels.project)}${cell(p.report.levels.repo)}<td>${top ? linkify(top.text) : '<span class="good">nothing to fix</span>'}</td></tr>`;
+    });
+  const vulns = ws.vulnerable.length
+    ? `<section><h2>Vulnerable packages <span class="muted score">one upgrade fixes it everywhere</span></h2><table>
+<tr><th>Package</th><th>Severity</th><th>Projects</th></tr>
+${ws.vulnerable.map((v) => `<tr><td><code>${esc(v.name)}</code></td><td class="${v.severity === 'critical' ? 'poor' : 'fair'}">${v.severity}</td><td>${v.projects.length}/${counted}: ${esc(v.projects.join(', '))}</td></tr>`).join('\n')}
+</table></section>`
+    : '';
+  const shared = ws.shared.length
+    ? `<section><h2>In several projects <span class="muted score">one decision for all of them</span></h2><ul class="checks">
+${ws.shared.map((s) => `<li class="check" data-status="${s.status}"><span class="mark ${s.status}">${MARKS[s.status]}</span><span class="summary">${linkify(s.summary)} <span class="muted">· ${s.projects.length}/${counted}: ${esc(s.projects.join(', '))}</span></span></li>`).join('\n')}
+</ul></section>`
+    : '';
+  const body = `<header>
+  ${ring(avg)}
+  <div>
+    <h1>${esc(basename(ws.root))}</h1>
+    <div class="stack">${counted} projects${ws.skipped.length ? `, ${ws.skipped.length} worktrees and set-aside folders skipped` : ''} · average health</div>
+  </div>
+</header>
+<section><h2>Projects</h2><table class="projects">
+<tr><th>Project</th><th>Health</th><th>Code</th><th>Repo</th><th>Start with</th></tr>
+${rows.join('\n')}
+</table></section>
+${vulns}
+${shared}
+<p class="muted" style="text-align:center">Checked in ${(ws.ms / 1000).toFixed(1)}s</p>`;
+  return page(`${basename(ws.root)}: ${counted} projects`, ws.root, body, generated);
 }

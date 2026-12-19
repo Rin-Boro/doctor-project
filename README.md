@@ -310,6 +310,18 @@ repodoctor mcp            MCP server over stdio, for coding agents
 
 `--html report.html` writes a single file with no outside requests. File paths in it open in your editor at the right line (VS Code, Cursor, Windsurf, Zed, WebStorm or IDEA, picked at the top of the page). Each level shows where its points went by category, there's a filter for issues, and with `--save` history the score trend is drawn under the header. `repodoctor diff main --html diff.html` does the same for a comparison.
 
+### A folder of projects
+
+Point it at a folder that holds several projects and it checks each one, then sums them up:
+
+```bash
+npx repodoctor ~/code/company --html company.html
+```
+
+You get a table of scores, the vulnerable packages with the projects that have them (one upgrade plan for all of them), and the problems several projects share, with counts as ranges: `6–238 list queries without a limit`. With `--html` there's a summary page and a report for each project next to it.
+
+Git worktrees and folders starting with `_` are skipped, and a second clone of the same repository is marked and not counted twice. A folder is read as a set of projects when it isn't a repository itself and the folders inside are; a monorepo with `workspaces` is still checked as one project.
+
 ### Turning checks off
 
 Some findings are fine for your project: generated code, a vendored library, a dev tool you really do need at runtime. Say so in `repodoctor.config.json`:
