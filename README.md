@@ -417,7 +417,7 @@ jobs:
         with:
           node-version: 22
       - run: npm ci
-      - uses: <owner>/optimarin@v1
+      - uses: Rin-Boro/optimarin@v1
         with:
           fail-on-drop: 3 # fail if the PR costs more than 3 points
           min-score: 60
