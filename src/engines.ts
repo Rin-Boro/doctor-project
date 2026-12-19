@@ -68,7 +68,8 @@ export function knip(ctx: Context): Promise<KnipReport | null> {
       [binOf('knip', 'bin/knip.js'), ...(config ? ['--config', config] : []), '--reporter', 'json', '--no-progress', '--no-exit-code'],
       { cwd: ctx.root, timeout: 120_000 },
     ).finally(() => config && rmSync(dirname(config), { recursive: true, force: true }));
-    const start = r.stdout.indexOf('{');
+    // configs knip loads may print first, braces included: dotenv's tips say "{ quiet: true }" now and then
+    const start = r.stdout.search(/^\{"/m);
     if (start < 0) return null;
     let raw: { files?: string[]; issues?: KnipRawIssue[] };
     try {

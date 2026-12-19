@@ -18,6 +18,8 @@ describe('audit output', () => {
     expect(v[0]).toMatchObject({ name: 'next', severity: 'critical', direct: true, major: false });
     expect(v[1].title).toBe('through next');
     expect(parseNpm('npm ERR! network')).toBeNull();
+    // a config that logs on load, braces and all
+    expect(parseNpm(`[dotenv] tip: suppress all logs with { quiet: true }\n${out}`)).toHaveLength(2);
   });
 
   it('reads pnpm advisories and keeps the worst per package', () => {

@@ -484,6 +484,10 @@ The project score is split into categories: dependencies 20, structure 20, types
 - presets for Nuxt and SvelteKit
 - checks for Python and Go parts of a repo
 
+## Working on the checks
+
+A check that's right on its tests can still be noisy on real code. `npm run corpus` runs every check over the projects listed in `.corpus/projects.txt` (a project or a folder of projects per line) and shows what changed since the last accepted run: new and gone findings, checks that changed status. After a change to a check it should stay quiet, or show only findings you agree with; then `npm run corpus -- --accept`. Findings known to be wrong go in `.corpus/wrong.txt` (check id, a tab, a piece of the message) and are counted on every run until fixed. `.corpus` is git-ignored, since it holds other people's paths.
+
 ## License
 
 MIT

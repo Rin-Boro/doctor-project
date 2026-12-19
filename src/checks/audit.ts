@@ -39,7 +39,8 @@ const lines = (text: string) =>
     .filter(Boolean);
 
 function json(text: string): any {
-  const start = text.indexOf('{');
+  // whatever the package manager prints before the report must not count as its start
+  const start = text.search(/^\{/m);
   if (start < 0) return null;
   try {
     return JSON.parse(text.slice(start));

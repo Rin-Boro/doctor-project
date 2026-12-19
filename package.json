@@ -18,7 +18,8 @@
     "test": "vitest run",
     "prepublishOnly": "npm run build && npm test",
     "lint": "eslint .",
-    "format": "prettier --write src test"
+    "format": "prettier --write src test",
+    "corpus": "node scripts/corpus.mjs"
   },
   "keywords": [
     "cli",
