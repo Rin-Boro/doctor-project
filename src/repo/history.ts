@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
-import { looksRandom, mask, PLACEHOLDER, SECRET_PATTERNS, SKIP_FILES } from '../checks/security.js';
+import { KEY_BODY, looksRandom, mask, PLACEHOLDER, SECRET_PATTERNS, SKIP_FILES } from '../checks/security.js';
 import { readText, TEST_RE, type Context } from '../context.js';
 import { run } from '../exec.js';
 import type { Check, Issue } from '../types.js';
@@ -30,6 +30,7 @@ export function scanPatch(lines: Iterable<string>): HistorySecret[] {
   let date = '';
   let file = '';
   let skip = false;
+  let pendingKey: HistorySecret | undefined;
   for (const line of lines) {
     if (line.startsWith('\u0001')) {
       [commit, date] = line.slice(1).split('\u0002');
@@ -42,6 +43,10 @@ export function scanPatch(lines: Iterable<string>): HistorySecret[] {
     }
     if (skip || !line.startsWith('+') || line.startsWith('+++')) continue;
     const text = line.slice(1);
+    if (pendingKey) {
+      if (KEY_BODY.test(text)) found.set(pendingKey.value, pendingKey);
+      pendingKey = undefined;
+    }
     let hit: [string, string] | undefined;
     for (const [kind, re] of SECRET_PATTERNS) {
       if (kind === 'hardcoded secret') continue;
@@ -55,6 +60,11 @@ export function scanPatch(lines: Iterable<string>): HistorySecret[] {
       const m = text.match(/^\s*(?:export\s+)?([A-Z][A-Z0-9_]*)\s*=\s*["']?([^"'\s#]+)/);
       if (m && /KEY|SECRET|TOKEN|PASSWORD|PASS|PRIVATE|DATABASE_URL|DSN/.test(m[1]) && !PLACEHOLDER.test(m[2]) && looksRandom(m[2]))
         hit = [`${m[1]} in ${file}`, m[2]];
+    }
+    if (hit?.[0] === 'private key' && !KEY_BODY.test(text.slice(text.indexOf('KEY-----') + 8))) {
+      // the body comes on the next added line, or it was only a header
+      pendingKey = { kind: hit[0], value: `${file}@${commit.slice(0, 8)}`, file, commit: commit.slice(0, 8), date };
+      continue;
     }
     // the oldest commit wins: git log goes newest first, so keep overwriting
     if (hit) found.set(hit[1], { kind: hit[0], value: hit[1], file, commit: commit.slice(0, 8), date });

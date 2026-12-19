@@ -128,6 +128,21 @@ describe('env example', () => {
   });
 });
 
+describe('env example in a monorepo', () => {
+  it('holds each app to its own example', async () => {
+    const c = await check(
+      {
+        'apps/api/.env.example': 'DB_URL=\n',
+        'apps/api/src/db.ts': 'export const db = process.env.DB_URL; export const k = process.env.API_KEY;',
+        'apps/web/.env.example': 'NEXT_PUBLIC_SITE=\n',
+        'apps/web/src/site.ts': 'export const site = process.env.NEXT_PUBLIC_SITE;',
+      },
+      hygiene.envExample,
+    );
+    expect(c.issues!.map((i) => i.message)).toEqual(['API_KEY is read in code but missing from apps/api/.env.example']);
+  });
+});
+
 describe('next.js', () => {
   it('flags client pages, <img>, missing metadata and dynamic pages without titles', async () => {
     const c = await check(

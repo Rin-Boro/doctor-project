@@ -242,31 +242,46 @@ export const envExample: Check = {
   async run(ctx) {
     const examples = ctx.files.filter((f) => EXAMPLE_RE.test(f));
     if (!examples.length) return { status: 'skip', summary: 'No .env.example' };
-    const listed = new Set(examples.flatMap((f) => exampleKeys(readText(ctx, f))));
-    const { vars } = envUsage(ctx);
-    const missing = vars.filter((v) => !listed.has(v));
     const corpus = ctx.files
       .filter((f) => TEXT.test(f) && !EXAMPLE_RE.test(f) && !TEST_RE.test(f) && !/(^|\/)\.env/.test(f))
       .map((f) => readText(ctx, f))
       .join('\n');
-    const unused = [...listed].filter((k) => !IMPLICIT.test(k) && !new RegExp(`\\b${k}\\b`).test(corpus));
-    if (!missing.length && !unused.length) return { status: 'ok', summary: `${examples[0]} matches the code` };
-    const issues: Issue[] = [
-      ...missing.map((v) => ({ file: examples[0], message: `${v} is read in code but missing from ${examples[0]}` })),
-      ...unused.map((v) => ({ file: examples[0], message: `${v} is in ${examples[0]} but nothing reads it` })),
-    ];
+    // in a monorepo each app documents its own variables: an example covers its folder, minus subfolders with their own
+    const dirOf = (f: string) => (f.includes('/') ? f.slice(0, f.lastIndexOf('/') + 1) : '');
+    const dirs = [...new Set(examples.map(dirOf))];
+    const issues: Issue[] = [];
+    let missingCount = 0;
+    let unusedCount = 0;
+    for (const dir of dirs) {
+      const here = examples.filter((e) => dirOf(e) === dir);
+      const deeper = dirs.filter((d) => d !== dir && d.startsWith(dir));
+      const listed = new Set(here.flatMap((f) => exampleKeys(readText(ctx, f))));
+      const { vars } = envUsage(ctx, (f) => f.startsWith(dir) && !deeper.some((d) => f.startsWith(d)));
+      const missing = vars.filter((v) => !listed.has(v));
+      const unused = [...listed].filter((k) => !IMPLICIT.test(k) && !new RegExp(`\\b${k}\\b`).test(corpus));
+      missingCount += missing.length;
+      unusedCount += unused.length;
+      issues.push(
+        ...missing.map((v) => ({ file: here[0], message: `${v} is read in code but missing from ${here[0]}` })),
+        ...unused.map((v) => ({ file: here[0], message: `${v} is in ${here[0]} but nothing reads it` })),
+      );
+    }
+    if (!issues.length) return { status: 'ok', summary: `${list(examples, 2)} ${examples.length > 1 ? 'match' : 'matches'} the code` };
+    const first = issues[0];
     return {
-      status: missing.length ? 'warn' : 'ok',
+      status: missingCount ? 'warn' : 'ok',
       summary: [
-        missing.length && `${plural(missing.length, 'variable')} missing from ${examples[0]}`,
-        unused.length && `${unused.length} no longer used`,
+        missingCount && `${plural(missingCount, 'variable')} missing from env examples`,
+        unusedCount && `${unusedCount} no longer used`,
       ]
         .filter(Boolean)
         .join(', '),
       issues,
-      advice: missing.length ? `Add ${list(missing, 5)} to ${examples[0]}` : `Remove ${list(unused, 5)} from ${examples[0]}`,
+      advice: missingCount
+        ? `Add the missing variables to ${list([...new Set(issues.filter((x) => x.message.includes('missing')).map((x) => x.file!))])}`
+        : `Remove unused variables from ${first.file}`,
       minutes: 5,
-      score: Math.max(0.5, 1 - missing.length * 0.1 - unused.length * 0.03),
+      score: Math.max(0.5, 1 - missingCount * 0.1 - unusedCount * 0.03),
     };
   },
 };

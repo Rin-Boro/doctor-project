@@ -80,6 +80,12 @@ export function knip(ctx: Context): Promise<KnipReport | null> {
 // outside a git repo jscpd has no .gitignore to go by
 const IGNORE = [
   '**/node_modules/**',
+  '**/generated/**',
+  '**/__generated__/**',
+  '**/.source/**',
+  '**/*.generated.*',
+  '**/.claude/**',
+  '**/.worktrees/**',
   '**/dist/**',
   '**/build/**',
   '**/out/**',

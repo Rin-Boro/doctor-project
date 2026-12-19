@@ -119,3 +119,23 @@ describe('unlinked pages', () => {
     expect(c.issues).toEqual([{ file: 'app/old-promo/page.tsx', message: '/old-promo: no link, redirect or router.push points here' }]);
   });
 });
+
+describe('render loops behind an early return', () => {
+  it("doesn't flag an effect that returns before setting what it depends on", async () => {
+    const c = await check(
+      {
+        'src/SignIn.tsx': `import { useEffect, useState } from 'react';
+export function SignIn({ error }: { error?: string }) {
+  const [last, setLast] = useState<string>();
+  useEffect(() => {
+    if (!error || last === error) return;
+    setLast(error);
+  }, [error, last]);
+  return null;
+}`,
+      },
+      code.renderLoopsCheck,
+    );
+    expect(c.status).toBe('ok');
+  });
+});

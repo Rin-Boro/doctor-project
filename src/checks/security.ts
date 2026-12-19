@@ -48,11 +48,11 @@ const BUILTIN_ENV = new Set([
 export const ENV_EXAMPLES = ['.env.example', '.env.sample', '.env.template', '.env.dist'];
 
 // env vars the app reads, and whether the code validates them itself
-export function envUsage(ctx: Context): { vars: string[]; validatedInCode: boolean } {
+export function envUsage(ctx: Context, within?: (file: string) => boolean): { vars: string[]; validatedInCode: boolean } {
   const vars = new Set<string>();
   let validatedInCode = false;
   for (const file of sourceFiles(ctx)) {
-    if (TEST_RE.test(file)) continue;
+    if (TEST_RE.test(file) || (within && !within(file))) continue;
     const text = readText(ctx, file);
     for (const m of text.matchAll(ENV_RE)) {
       const name = m[1] ?? m[2];
@@ -111,6 +111,7 @@ export const SECRET_PATTERNS: [string, RegExp][] = [
   ['private key', /-----BEGIN (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----/],
   ['hardcoded secret', /(?:api[_-]?key|secret|password|passwd|token)["']?\s*[:=]\s*["']([^"'\s]{12,})["']/i],
 ];
+export const KEY_BODY = /[A-Za-z0-9+/]{40}/;
 export const PLACEHOLDER = /example|xxx|your|change.?me|placeholder|dummy|\*\*\*|<|\$\{|process\.env|…|\.\.\./i;
 export const SKIP_FILES =
   /(^|\/)(package-lock\.json|pnpm-lock\.yaml|yarn\.lock|bun\.lock)$|\.(png|jpe?g|gif|ico|webp|svg|woff2?|ttf|eot|pdf|zip|gz|map|min\.js)$/i;
@@ -125,6 +126,8 @@ function entropy(s: string): number {
 
 // a real secret looks random: letters and digits, no spaces, high entropy
 export function looksRandom(value: string): boolean {
+  // MY_SERVICE_TOKEN is the name of a variable, not its value
+  if (/^[A-Z][A-Z0-9_]*$/.test(value)) return false;
   return value.length >= 16 && /\d/.test(value) && /[a-zA-Z]/.test(value) && !/\s/.test(value) && entropy(value) >= 3.5;
 }
 
@@ -150,6 +153,8 @@ export const secrets: Check = {
           if (!m) continue;
           const value = m[1] ?? m[0];
           if (kind === 'hardcoded secret' && (markdown || PLACEHOLDER.test(value) || !looksRandom(value))) continue;
+          // a header alone is a placeholder or a format check; a real key has its base64 body right after
+          if (kind === 'private key' && !KEY_BODY.test(line.slice(line.indexOf('KEY-----') + 8) + (lines[i + 1] ?? ''))) continue;
           found.push({ message: `${kind} (${mask(value)})`, file: `${file}:${i + 1}` });
           break;
         }

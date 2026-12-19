@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
-import { installed, projectDeps, sourceFiles, TEST_RE, type Context } from '../context.js';
+import { installed, manifests, projectDeps, sourceFiles, TEST_RE, type Context } from '../context.js';
 import type { Check } from '../types.js';
 import { addDevCmd } from './dependencies.js';
 import { list, parseJsonc, plural } from '../util.js';
@@ -213,8 +213,10 @@ export const tests: Check = {
     if (!src.length) return { status: 'skip', summary: 'No source files' };
 
     const testFiles = src.filter((f) => TEST_RE.test(f) || /^(test|tests)\//.test(f));
-    const script = ctx.pkg?.scripts?.test ?? '';
-    const placeholder = !script || script.includes('no test specified');
+    // in a monorepo the tests usually run per workspace
+    const scripts = manifests(ctx).map((m) => m.scripts?.test ?? '');
+    const script = scripts.find((x) => x && !x.includes('no test specified')) ?? '';
+    const placeholder = !script;
     const runner =
       RUNNERS.find((r) => r in projectDeps(ctx)) ?? (/node --test|bun test|deno test/.test(script) ? script.split(' ')[0] : undefined);
 

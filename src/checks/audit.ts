@@ -222,9 +222,9 @@ export const vulnerabilities: Check = {
     const issues: Issue[] = vulns.map((v) => ({
       message: `${v.severity} ${v.name}: ${v.title}${v.prod ? '' : ' (dev only)'}${v.major ? ', fix needs a major upgrade' : ''}`,
     }));
-    // people update what's in their package.json; a transitive package moves with its parent
-    const worst = vulns[0].severity;
-    const critical = vulns.find((v) => v.direct && v.prod && v.severity === worst) ?? vulns.find((v) => v.direct) ?? vulns[0];
+    // the most severe first; between equals, what's in package.json is the one people can update
+    const rank = (v: Vulnerability) => (v.prod ? 0 : 100) + ORDER.indexOf(v.severity) * 10 + (v.direct ? 0 : 1);
+    const critical = [...vulns].sort((a, b) => rank(a) - rank(b))[0];
     return {
       status,
       summary: `${plural(vulns.length, 'vulnerable package')} (${parts.join(', ')}), ${prodCount ? `${prodCount} in production` : 'dev only'}`,

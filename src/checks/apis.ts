@@ -1,4 +1,7 @@
-import { join, relative } from 'node:path';
+import { existsSync } from 'node:fs';
+import { join, posix, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { Worker } from 'node:worker_threads';
 import ts from 'typescript';
 import { installed, projectDeps, readText, type Context } from '../context.js';
 import type { Check, Issue } from '../types.js';
@@ -96,21 +99,26 @@ const DECLARES: ((n: ts.Node) => boolean)[] = [
   ts.isExportSpecifier,
 ];
 
-export async function deprecatedUses(ctx: Context): Promise<{ uses: Use[]; complete: boolean }> {
-  const wanted = new Set(appFiles(ctx));
+export interface Scan {
+  uses: Use[];
+  complete: boolean;
+}
+
+export async function scanDeprecated(root: string, configList: string[], files: string[], limitMs = TIME_LIMIT): Promise<Scan> {
+  const wanted = new Set(files);
   const uses = new Map<string, Use>();
   const started = Date.now();
   const done = new Set<string>();
   let complete = true;
   // the deepest tsconfig first: in a monorepo each app has its own paths and libs
-  for (const config of configs(ctx).sort((a, b) => b.split('/').length - a.split('/').length)) {
-    const prog = program(join(ctx.root, config));
+  for (const config of configList.sort((a, b) => b.split('/').length - a.split('/').length)) {
+    const prog = program(join(root, config));
     if (!prog) continue;
     const checker = prog.getTypeChecker();
     for (const sf of prog.getSourceFiles()) {
-      const file = relative(ctx.root, sf.fileName).replace(/\\/g, '/');
+      const file = relative(root, sf.fileName).replace(/\\/g, '/');
       if (!wanted.has(file) || done.has(file)) continue;
-      if (Date.now() - started > TIME_LIMIT) {
+      if (Date.now() - started > limitMs) {
         complete = false;
         break;
       }
@@ -139,6 +147,37 @@ export async function deprecatedUses(ctx: Context): Promise<{ uses: Use[]; compl
   return { uses: [...uses.values()].sort((a, b) => b.places.length - a.places.length), complete };
 }
 
+const HEAP_MB = 3072;
+
+// type-checking a big monorepo takes gigabytes; in its own thread with a cap, running out costs this check, not the report
+function inWorker(root: string, configList: string[], files: string[], limitMs: number): Promise<Scan | { skip: string }> {
+  const script = new URL('./apis-worker.js', import.meta.url);
+  // tests run the TypeScript sources, where there is no compiled worker
+  if (!existsSync(fileURLToPath(script))) return scanDeprecated(root, configList, files, limitMs);
+  return new Promise((resolve) => {
+    const worker = new Worker(script, {
+      workerData: { root, configs: configList, files, limitMs },
+      resourceLimits: { maxOldGenerationSizeMb: HEAP_MB },
+    });
+    let settled = false;
+    const done = (r: Scan | { skip: string }) => {
+      if (settled) return;
+      settled = true;
+      resolve(r);
+      void worker.terminate();
+    };
+    worker.once('message', (r: Scan) => done(r));
+    worker.once('error', (err: Error) =>
+      done({
+        skip: /memory|heap/i.test(err.message)
+          ? `Too big to type-check within ${HEAP_MB / 1024} GB; run it on one app of the monorepo`
+          : `Couldn't type-check: ${err.message.split('\n')[0]}`,
+      }),
+    );
+    worker.once('exit', () => done({ skip: 'Type-checking stopped unexpectedly' }));
+  });
+}
+
 export const deprecatedApis: Check = {
   id: 'deprecated-apis',
   level: 'project',
@@ -147,9 +186,53 @@ export const deprecatedApis: Check = {
   async run(ctx) {
     if (!ctx.typescript || !configs(ctx).length) return { status: 'skip', summary: 'Needs a TypeScript project' };
     if (!installed(ctx)) return { status: 'skip', summary: 'Needs installed dependencies to read their types' };
-    const { uses, complete } = await deprecatedUses(ctx);
-    const scope = complete ? '' : ' (stopped early, the project is big)';
-    if (!uses.length) return { status: 'ok', summary: `No deprecated APIs in use${scope}` };
+    // one thread per tsconfig: a giant app gets skipped, the rest of the monorepo still gets checked
+    const files = appFiles(ctx);
+    const byName = new Map<string, Use>();
+    const tooBig: string[] = [];
+    let complete = true;
+    const deadline = Date.now() + TIME_LIMIT;
+    const covers = (config: string) => {
+      const dir = posix.dirname(config);
+      return files.filter((f) => dir === '.' || f.startsWith(`${dir}/`)).length;
+    };
+    // small apps first, so a giant one can't eat the time of all the others; deeper configs before the root
+    const order = configs(ctx).sort((a, b) => (a === 'tsconfig.json' ? 1 : 0) - (b === 'tsconfig.json' ? 1 : 0) || covers(a) - covers(b));
+    let checked = 0;
+    for (const config of order) {
+      const left = deadline - Date.now();
+      if (left <= 0) {
+        complete = false;
+        break;
+      }
+      const dir = posix.dirname(config);
+      const mine = files.filter((f) => dir === '.' || f.startsWith(`${dir}/`));
+      if (!mine.length) continue;
+      const scan = await inWorker(ctx.root, [config], mine, left);
+      if ('skip' in scan) {
+        tooBig.push(dir === '.' ? 'the root project' : dir);
+        continue;
+      }
+      complete &&= scan.complete;
+      checked += mine.length;
+      for (const u of scan.uses) {
+        const have = byName.get(u.name);
+        if (have) have.places.push(...u.places.filter((p) => !have.places.includes(p)));
+        else byName.set(u.name, u);
+      }
+      // files the deeper config covered don't need a second look
+      files.splice(0, files.length, ...files.filter((f) => !mine.includes(f)));
+    }
+    const uses = [...byName.values()].sort((a, b) => b.places.length - a.places.length);
+    if (!checked) return { status: 'skip', summary: `Too big to type-check here: ${list(tooBig)}` };
+    const notes = [!complete && 'stopped early, the project is big', tooBig.length && `skipped ${list(tooBig)}, too big to type-check`]
+      .filter(Boolean)
+      .join('; ');
+    const scope = notes ? ` (${notes})` : '';
+    if (!uses.length)
+      return notes
+        ? { status: 'skip', summary: `No deprecated APIs in the ${plural(checked, 'file')} checked${scope}` }
+        : { status: 'ok', summary: 'No deprecated APIs in use' };
     const count = uses.reduce((s, u) => s + u.places.length, 0);
     const issues: Issue[] = uses.map((u) => ({
       file: u.places[0],

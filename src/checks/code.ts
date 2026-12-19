@@ -66,9 +66,23 @@ function setters(body: ts.Node): Map<string, string> {
   return out;
 }
 
-// a call that runs every time the enclosing function does: not behind if, &&, ?:, a loop or a nested function
+const exits = (n: ts.Node): boolean => {
+  if (ts.isReturnStatement(n) || ts.isThrowStatement(n)) return true;
+  if (ts.isFunctionLike(n)) return false;
+  return ts.forEachChild(n, exits) ?? false;
+};
+
+// a call that runs every time the enclosing function does: not behind if, &&, ?:, a loop, a nested function or an early return
 function unconditional(node: ts.Node, stop: ts.Node): boolean {
-  for (let n = node.parent; n && n !== stop; n = n.parent) {
+  for (let child: ts.Node = node, n = node.parent; n && child !== stop; child = n, n = n.parent) {
+    // if (done) return; above the call means it only runs sometimes
+    if (ts.isBlock(n) || ts.isSourceFile(n)) {
+      for (const st of n.statements) {
+        if (st === child) break;
+        if (ts.isIfStatement(st) && exits(st)) return false;
+      }
+    }
+    if (n === stop) break;
     if (
       ts.isIfStatement(n) ||
       ts.isConditionalExpression(n) ||
