@@ -159,7 +159,9 @@ export function renderWorkspace(ws: Workspace, opts: { reports?: string } = {}):
   if (ws.skipped.length) {
     const why = new Map<string, number>();
     for (const s of ws.skipped) why.set(s.why, (why.get(s.why) ?? 0) + 1);
-    out.push(pc.dim(`  Skipped: ${[...why].map(([w, n]) => `${n} ${w}`).join(', ')}`));
+    out.push(
+      pc.dim(`  Skipped: ${[...why].map(([w, n]) => `${n} ${n > 1 ? w.replace(/^git worktree$/, 'git worktrees') : w}`).join(', ')}`),
+    );
   }
   out.push(
     pc.dim(
