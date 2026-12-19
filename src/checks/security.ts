@@ -128,6 +128,9 @@ function entropy(s: string): number {
 export function looksRandom(value: string): boolean {
   // MY_SERVICE_TOKEN is the name of a variable, not its value
   if (/^[A-Z][A-Z0-9_]*$/.test(value)) return false;
+  // GOOGLE_TOKEN = "https://oauth2.googleapis.com/token" names an endpoint; a url is only secret with credentials in it
+  if (/^[a-z][\w+.-]*:\/\//i.test(value))
+    return /:\/\/[^/\s:@]+:[^/\s@]+@/.test(value) || /[?&](key|token|secret|sig|signature|access_token|api_key|apikey)=/i.test(value);
   // check-db-1523-token: words and numbers joined by dashes, a fixture name rather than a key
   const parts = value.split(/[-_.]/);
   if (parts.length >= 3 && parts.every((p) => p.length <= 8)) return false;

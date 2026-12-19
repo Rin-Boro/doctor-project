@@ -130,6 +130,7 @@ describe('private keys', () => {
       {
         'package.json': { name: 'app', private: true },
         '.env': '# client\nVITE_SUPABASE_URL=https://x.supabase.co\nVITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_abc\n',
+        'supabase/functions/login/handler.ts': 'export const GOOGLE_TOKEN = "https://oauth2.googleapis.com/token";\n',
         'scripts/probe.mjs': "const sql = `select 1 where token = 'check-db-1523-token'`;\nexport default sql;\n",
         'docs/qa/stress.cjs': "fetch('http://localhost:8142/api');\n",
         'src/main.ts': 'export {};\n',
