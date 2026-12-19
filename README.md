@@ -68,6 +68,7 @@ Each recommendation shows how many points it brings back, and they're sorted so 
 - requests in loops: `await fetch`, `prisma.x.findUnique` and the like once per item of a collection (the N+1 problem); retry loops are left alone
 - list queries without a limit: Prisma `findMany` without `take`, Mongoose `find()` without `.limit()`, Sequelize `findAll`, TypeORM `find`, Drizzle `select().from()`, Supabase `select()`. Queries scoped to one owner (`where: { userId }`) are fine
 - Prisma fields filtered or sorted by with no `@@index` that starts with them
+- Supabase, read from `supabase/migrations` in order (renames, drops and `EXECUTE format(... %I ...)` loops included): tables in `public` without row level security, foreign keys without an index, the service role key in browser code or behind a `VITE_`/`NEXT_PUBLIC_` prefix, edge functions with `verify_jwt = false` that never check who's calling (in their own code or the `_shared` modules they import)
 - promises nobody handles: Prisma queries without `await` (they never run), `.then()` without `.catch()`, async express 4 routes with `await` outside `try`
 - leftovers: `debugger`, `console.log` in browser code, `http://localhost` used as an address instead of read from env
 - `.env.example` out of step with the code: variables the code reads that aren't listed, and listed ones nothing reads

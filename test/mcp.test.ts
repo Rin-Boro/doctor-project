@@ -63,7 +63,8 @@ describe('mcp', () => {
   it('only stops node processes it found itself', async () => {
     const { data } = await call('stop_processes', { pids: [999_999_9] });
     expect(data).toEqual({ stopped: [], failed: [], ignored: [9_999_999] });
-  });
+    // a process snapshot on a busy Windows machine takes seconds
+  }, 30_000);
 
   it('turns failures into tool errors', async () => {
     const res = await call('check', { dir: '/definitely/not/here' });

@@ -16,6 +16,7 @@ import * as prisma from './checks/prisma.js';
 import * as quality from './checks/quality.js';
 import * as security from './checks/security.js';
 import * as structure from './checks/structure.js';
+import * as supabase from './checks/supabase.js';
 import { CONFIG_FILE } from './config.js';
 import { createContext, matcher, type Context } from './context.js';
 import * as machine from './machine/checks.js';
@@ -61,6 +62,10 @@ export const CHECKS: Check[] = [
   code.requestsInLoops,
   code.pagination,
   prisma.prismaIndexes,
+  supabase.supabaseRls,
+  supabase.supabaseKeys,
+  supabase.supabaseFunctions,
+  supabase.supabaseFkIndexes,
   next.nextPractices,
   optimize.heavyClientImports,
   optimize.barrels,
