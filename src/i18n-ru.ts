@@ -116,6 +116,12 @@ export const RU_RULES: [RegExp, To][] = [
   ],
   [/^(\w[\w.-]*) configured$/, '$1 настроен'],
 
+  [/^CI doesn't run the (\d+) Deno tests?$/, (_, x) => `CI не запускает ${x} ${ru(Number(x), 'Deno-тест', 'Deno-теста', 'Deno-тестов')}`],
+  exact('never runs in CI', 'не запускается в CI'),
+  exact(
+    'Run deno test in CI: denoland/setup-deno, then deno test on the folders with the tests',
+    'Запускайте deno test в CI: denoland/setup-deno, затем deno test по папкам с тестами',
+  ),
   // --- whole advice ---
   exact('Add a linter', 'Добавьте линтер'),
   exact('Add Prettier so formatting stops showing up in diffs', 'Добавьте Prettier, чтобы форматирование не засоряло диффы'),

@@ -1,3 +1,4 @@
+import { ciRunsDenoTest, denoTests } from '../deno.js';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { envUsage } from '../checks/security.js';
@@ -205,7 +206,19 @@ export const ci: Check = {
   async run(ctx) {
     const skip = notGit(ctx);
     if (skip) return skip;
-    if (CI.some((p) => existsSync(join(ctx.root, p)))) return { status: 'ok', summary: 'CI configured' };
+    if (CI.some((p) => existsSync(join(ctx.root, p)))) {
+      const deno = denoTests(ctx);
+      if (deno.length && !ciRunsDenoTest(ctx))
+        return {
+          status: 'warn',
+          summary: `CI doesn't run the ${plural(deno.length, 'Deno test')}`,
+          issues: deno.slice(0, 20).map((file) => ({ file, message: 'never runs in CI' })),
+          advice: 'Run deno test in CI: denoland/setup-deno, then deno test on the folders with the tests',
+          minutes: 10,
+          score: 0.7,
+        };
+      return { status: 'ok', summary: 'CI configured' };
+    }
     return {
       status: 'warn',
       summary: 'No CI',

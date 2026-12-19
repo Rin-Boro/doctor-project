@@ -5,6 +5,22 @@ import type { Check, Issue, Status } from '../types.js';
 import { list, plural } from '../util.js';
 
 const ENV_RE = /(?:process\.env|import\.meta\.env)(?:\.([A-Z_][A-Z0-9_]*)|\[\s*['"]([A-Z_][A-Z0-9_]*)['"]\s*\])/g;
+const DENO_ENV_RE = /Deno\.env\.get\(\s*['"`]([A-Z_][A-Z0-9_]*)['"`]\s*\)/g;
+// set by the platform in every edge function, nobody puts them in an example
+const DENO_BUILTIN = new Set([
+  'SUPABASE_URL',
+  'SUPABASE_ANON_KEY',
+  'SUPABASE_SERVICE_ROLE_KEY',
+  'SUPABASE_DB_URL',
+  'SUPABASE_PUBLISHABLE_KEYS',
+  'SUPABASE_SECRET_KEYS',
+  'SUPABASE_JWKS',
+  'SB_REGION',
+  'SB_EXECUTION_ID',
+  'DENO_DEPLOYMENT_ID',
+  'DENO_DIR',
+  'DENO_REGION',
+]);
 const ENV_LIBS = [
   '@t3-oss/env-core',
   '@t3-oss/env-nextjs',
@@ -48,7 +64,8 @@ const BUILTIN_ENV = new Set([
 export const ENV_EXAMPLES = ['.env.example', '.env.sample', '.env.template', '.env.dist'];
 
 // env vars the app reads, and whether the code validates them itself
-export function envUsage(ctx: Context, within?: (file: string) => boolean): { vars: string[]; validatedInCode: boolean } {
+// deno: count Deno.env.get too. Edge functions get their settings from the platform, so they're left out of validation
+export function envUsage(ctx: Context, within?: (file: string) => boolean, deno = false): { vars: string[]; validatedInCode: boolean } {
   const vars = new Set<string>();
   let validatedInCode = false;
   for (const file of sourceFiles(ctx)) {
@@ -60,6 +77,12 @@ export function envUsage(ctx: Context, within?: (file: string) => boolean): { va
       const optional = /^\s*(\?\?|\|\|)/.test(text.slice(m.index! + m[0].length, m.index! + m[0].length + 8));
       if (!BUILTIN_ENV.has(name) && !optional && !/^XDG_/.test(name)) vars.add(name);
     }
+    if (deno && text.includes('Deno.env'))
+      for (const m of text.matchAll(DENO_ENV_RE)) {
+        // Deno.env.get gives undefined when unset, so ?.trim() || x is a default too
+        const optional = /^\s*(\?\?|\|\||\?\.)/.test(text.slice(m.index! + m[0].length, m.index! + m[0].length + 8));
+        if (!DENO_BUILTIN.has(m[1]) && !optional) vars.add(m[1]);
+      }
     if (/\.(safe)?[pP]arse\(\s*(process\.env|import\.meta\.env)\s*\)/.test(text)) validatedInCode = true;
   }
   return { vars: [...vars].sort(), validatedInCode };

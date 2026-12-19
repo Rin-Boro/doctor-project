@@ -257,8 +257,13 @@ export const envExample: Check = {
     for (const dir of dirs) {
       const here = examples.filter((e) => dirOf(e) === dir);
       const deeper = dirs.filter((d) => d !== dir && d.startsWith(dir));
-      const listed = new Set(here.flatMap((f) => exampleKeys(readText(ctx, f))));
-      const { vars } = envUsage(ctx, (f) => f.startsWith(dir) && !deeper.some((d) => f.startsWith(d)));
+      // a compose file that sets a variable documents it as well as an example does
+      const compose = ctx.files.filter((f) => f.startsWith(dir) && /(^|\/)(docker-)?compose[\w.-]*\.ya?ml$/.test(f));
+      const listed = new Set([
+        ...here.flatMap((f) => exampleKeys(readText(ctx, f))),
+        ...compose.flatMap((f) => [...readText(ctx, f).matchAll(/^\s*-?\s*([A-Z_][A-Z0-9_]*)\s*[:=]/gm)].map((m) => m[1])),
+      ]);
+      const { vars } = envUsage(ctx, (f) => f.startsWith(dir) && !deeper.some((d) => f.startsWith(d)), true);
       const missing = vars.filter((v) => !listed.has(v));
       const unused = [...listed].filter((k) => !IMPLICIT.test(k) && !new RegExp(`\\b${k}\\b`).test(corpus));
       missingCount += missing.length;

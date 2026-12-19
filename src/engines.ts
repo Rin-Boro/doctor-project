@@ -3,6 +3,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { once, publicEntries, TEST_RE, type Context } from './context.js';
+import { denoTests, importMapTargets } from './deno.js';
 import { run } from './exec.js';
 import { buildGraph, type ImportGraph } from './graph.js';
 
@@ -44,6 +45,7 @@ interface KnipRawIssue {
 
 const KNIP_CONFIGS = ['knip.json', 'knip.jsonc', '.knip.json', '.knip.jsonc', 'knip.ts', 'knip.js', 'knip.config.ts', 'knip.config.js'];
 const EXT = '{js,mjs,cjs,jsx,ts,tsx,mts,cts}';
+const DENO_SCHEMES = new Set(['npm', 'jsr', 'node', 'https', 'http']);
 
 // knip's defaults miss Deno tests (x_test.ts) and scripts run on their own (deno run scripts/x.ts, node deploy/y.mjs)
 function knipDefaults(ctx: Context): string | undefined {
@@ -53,7 +55,14 @@ function knipDefaults(ctx: Context): string | undefined {
   writeFileSync(
     file,
     JSON.stringify({
-      entry: [`{index,cli,main}.${EXT}!`, `src/{index,cli,main}.${EXT}!`, `**/*_test.${EXT}`, `{scripts,deploy,bin,tools}/**/*.${EXT}`],
+      entry: [
+        `{index,cli,main}.${EXT}!`,
+        `src/{index,cli,main}.${EXT}!`,
+        `**/*_test.${EXT}`,
+        `{scripts,deploy,bin,tools}/**/*.${EXT}`,
+        ...denoTests(ctx),
+        ...importMapTargets(ctx),
+      ],
       ignore: ['docs/**'],
     }),
   );
@@ -82,7 +91,9 @@ export function knip(ctx: Context): Promise<KnipReport | null> {
     for (const issue of raw.issues ?? []) {
       for (const f of issue.files ?? []) files.add(f.name || issue.file);
       for (const key of ['dependencies', 'devDependencies', 'unlisted'] as const) {
-        for (const item of issue[key] ?? []) report[key].push({ name: item.name, file: issue.file });
+        // Deno's npm:x and jsr:@std/x come back as packages named npm and jsr
+        for (const item of issue[key] ?? [])
+          if (key !== 'unlisted' || !DENO_SCHEMES.has(item.name)) report[key].push({ name: item.name, file: issue.file });
       }
       for (const item of issue.exports ?? []) report.exports.push({ name: item.name, file: issue.file, line: item.line });
       for (const item of issue.types ?? []) report.exports.push({ name: item.name, file: issue.file, line: item.line });

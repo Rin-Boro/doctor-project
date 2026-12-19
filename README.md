@@ -98,6 +98,10 @@ Each recommendation shows how many points it brings back, and they're sorted so 
 
 Under the hood it uses [knip](https://knip.dev) and [jscpd](https://jscpd.dev), and builds the import graph itself with the TypeScript resolver (aliases come from the nearest tsconfig, so each app of a monorepo gets its own), so the results are what those tools would tell you, just in one place and with a score. Unused dependencies and code are only checked once `node_modules` is installed: without it knip can't load your tool configs and reports nearly everything as unused. For a published library, whatever its `exports` entry re-exports counts as public API, not dead code.
 
+### Deno
+
+Projects with Deno code next to Node, like Supabase edge functions, are read as such: `npm:` and `jsr:` imports aren't missing packages, `x_test.ts` and test files calling `Deno.test` count as tests and as entry points, and files an import map (`deno.json`, `import_map.json`) swaps in aren't dead code. `Deno.env.get` is checked against the `.env.example` of its folder, leaving out what Supabase sets on its own (`SUPABASE_URL`, the keys), and a variable set in a compose file counts as documented. If there are Deno tests and CI never runs `deno test`, directly, through a package script or a `deno task`, or from a script file those call, the CI check says so.
+
 ## Project structure
 
 Tell repodoctor how the project is laid out, and it will point out what doesn't fit: a component sitting in `pages/`, `components/` importing from a page, a `helpers-new/` folder next to `helpers/`.
