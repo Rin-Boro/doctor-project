@@ -1,6 +1,6 @@
 import type { Diff } from '../diff.js';
 import type { Recommendation, Report } from '../doctor.js';
-import { count, t, tr } from '../i18n.js';
+import { count, GUESS, t, tr } from '../i18n.js';
 import type { CheckOutcome, Level } from '../types.js';
 
 // the action finds its own comment by this line and edits it instead of adding a new one
@@ -22,7 +22,7 @@ function recs(list: Recommendation[]): string[] {
   if (!list.length) return [];
   const out = [`### ${t('Recommendations')}`, ''];
   list.slice(0, 10).forEach((r, i) => {
-    out.push(`${i + 1}. ${esc(r.text)}${r.gain >= 1 ? ` (+${Math.round(r.gain)})` : ''}`);
+    out.push(`${i + 1}. ${esc(r.text)}${r.heuristic ? ' ≈' : ''}${r.gain >= 1 ? ` (+${Math.round(r.gain)})` : ''}`);
     if (r.command) out.push('', '   ```sh', ...r.command.split('\n').map((c) => `   ${c}`), '   ```');
   });
   if (list.length > 10) out.push('', `…${t('and {n} more', { n: list.length - 10 })}.`);
@@ -58,7 +58,8 @@ export function renderMarkdown(report: Report): string {
   }
   const problems = report.checks.filter((c) => c.status === 'warn' || c.status === 'error');
   if (problems.length) {
-    for (const c of problems) out.push(`- ${ICON[c.status]} ${esc(c.summary)}`);
+    for (const c of problems) out.push(`- ${ICON[c.status]} ${esc(c.summary)}${c.heuristic ? ' ≈' : ''}`);
+    if (problems.some((c) => c.heuristic)) out.push('', `≈ ${t(GUESS)}`);
     out.push('');
   } else out.push(`${t('Nothing to fix')}.`, '');
   out.push(...recs(report.recommendations), ...details(report.checks));

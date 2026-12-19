@@ -75,6 +75,7 @@ export function misplaced(ctx: Context): Misplaced[] | 'no-config' | 'no-rules' 
 
 export const placement: Check = {
   id: 'structure-placement',
+  heuristic: true,
   level: 'project',
   category: 'structure',
   async run(ctx) {

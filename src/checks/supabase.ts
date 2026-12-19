@@ -302,6 +302,7 @@ export function publicFunctions(configToml: string): string[] {
 
 export const supabaseFunctions: Check = {
   id: 'supabase-functions',
+  heuristic: true,
   level: 'project',
   category: 'security',
   async run(ctx) {

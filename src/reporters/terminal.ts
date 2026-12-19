@@ -5,7 +5,7 @@ import type { Report } from '../doctor.js';
 import type { Trend } from '../history.js';
 import type { CheckOutcome, Level } from '../types.js';
 import type { Workspace } from '../workspace.js';
-import { count, t, tr } from '../i18n.js';
+import { count, GUESS, t, tr } from '../i18n.js';
 
 const LEVEL_NAMES: Record<Level, string> = { project: 'Project', repo: 'Repository', machine: 'Machine' };
 const levelName = (l: Level) => t(LEVEL_NAMES[l]);
@@ -37,7 +37,8 @@ function icon(o: CheckOutcome): string {
 
 function line(o: CheckOutcome, verbose: boolean): string[] {
   const text = o.status === 'skip' ? pc.dim(tr(o.summary)) : tr(o.summary);
-  const out = [`    ${icon(o)} ${text}${verbose ? pc.dim(`  ${o.ms}ms`) : ''}`];
+  const guess = o.heuristic && (o.status === 'warn' || o.status === 'error') ? pc.dim(' ≈') : '';
+  const out = [`    ${icon(o)} ${text}${guess}${verbose ? pc.dim(`  ${o.ms}ms`) : ''}`];
   const redundant = o.issues?.length === 1 && o.summary.includes(o.issues[0].message);
   if (verbose && o.issues?.length && !redundant) {
     for (const issue of o.issues.slice(0, MAX_ISSUES)) {
@@ -90,7 +91,7 @@ export function renderTerminal(report: Report, opts: { verbose?: boolean; top?: 
     out.push(`  ${pc.bold(t('Recommendations'))}`);
     recs.forEach((r, i) => {
       const gain = r.gain >= 1 ? pc.green(`  +${Math.round(r.gain)}`) : '';
-      out.push(`    ${i + 1}. ${tr(r.text)}${gain}`);
+      out.push(`    ${i + 1}. ${tr(r.text)}${r.heuristic ? pc.dim(' ≈') : ''}${gain}`);
       for (const cmd of r.command?.split('\n') ?? []) out.push(`       ${pc.cyan(`$ ${cmd}`)}`);
     });
     const rest = report.recommendations.length - recs.length;
@@ -100,6 +101,7 @@ export function renderTerminal(report: Report, opts: { verbose?: boolean; top?: 
   } else {
     out.push(`  ${pc.green(t('Nothing to fix. Nice.'))}`);
   }
+  if (report.checks.some((c) => c.heuristic && (c.status === 'warn' || c.status === 'error'))) out.push(pc.dim(`  ≈ ${t(GUESS)}`));
   out.push(pc.dim(`  ${t('checked in')} ${secs(report.ms)}`), '');
   return out.join('\n');
 }

@@ -101,6 +101,7 @@ export interface Recommendation {
   minutes: number;
   // score points it would bring back
   gain: number;
+  heuristic?: boolean;
 }
 
 export interface Report {
@@ -122,7 +123,14 @@ export async function runCheck(check: Check, ctx: Context): Promise<CheckOutcome
   const start = performance.now();
   try {
     const result = await check.run(ctx);
-    return { ...result, id: check.id, level: check.level, category: check.category, ms: Math.round(performance.now() - start) };
+    return {
+      ...result,
+      id: check.id,
+      level: check.level,
+      category: check.category,
+      ms: Math.round(performance.now() - start),
+      ...(check.heuristic && { heuristic: true }),
+    };
   } catch (err) {
     return {
       id: check.id,
@@ -160,6 +168,7 @@ function recommend(checks: CheckOutcome[]): Recommendation[] {
       command: o.command,
       minutes: o.minutes ?? 5,
       gain: Math.round(checkWeight(o, checks) * (1 - checkScore(o)) * 10) / 10,
+      ...(o.heuristic && { heuristic: true }),
     }));
   // errors first, then the most points per minute of work
   return recs.sort((a, b) => {

@@ -257,6 +257,7 @@ const REACT_DOM_REMOVED = /^(render|hydrate|unmountComponentAtNode|findDOMNode|u
 
 export const legacyApis: Check = {
   id: 'legacy-apis',
+  heuristic: true,
   level: 'project',
   category: 'dependencies',
   async run(ctx) {

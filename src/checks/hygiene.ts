@@ -47,6 +47,7 @@ const LOCAL_URL = /\b(https?|wss?):\/\/(localhost|127\.0\.0\.1|0\.0\.0\.0)(:\d+)
 
 export const leftovers: Check = {
   id: 'leftovers',
+  heuristic: true,
   level: 'project',
   category: 'structure',
   async run(ctx) {
@@ -138,6 +139,7 @@ const ROUTE_METHOD = /^(get|post|put|patch|delete|all|use)$/;
 
 export const asyncErrors: Check = {
   id: 'async-errors',
+  heuristic: true,
   level: 'project',
   category: 'structure',
   async run(ctx) {

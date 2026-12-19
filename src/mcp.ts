@@ -37,10 +37,17 @@ function compact(report: Report) {
         check: c.id,
         status: c.status,
         summary: c.summary,
+        // found by code patterns: read the code before changing it
+        ...(c.heuristic && { confidence: 'heuristic' }),
         issues: c.issues?.slice(0, MAX_ISSUES),
         more: c.issues && c.issues.length > MAX_ISSUES ? c.issues.length - MAX_ISSUES : undefined,
       })),
-    recommendations: report.recommendations.map(({ text, command, gain }) => ({ text, command, gain })),
+    recommendations: report.recommendations.map(({ text, command, gain, heuristic }) => ({
+      text,
+      command,
+      gain,
+      ...(heuristic && { confidence: 'heuristic' }),
+    })),
   };
 }
 

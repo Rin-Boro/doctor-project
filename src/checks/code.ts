@@ -160,6 +160,7 @@ function insideMap(node: ts.Node, stop: ts.Node): boolean {
 
 export const renderLoopsCheck: Check = {
   id: 'render-loops',
+  heuristic: true,
   level: 'project',
   category: 'performance',
   async run(ctx) {
@@ -227,6 +228,7 @@ function loopOf(node: ts.Node): ts.Node | undefined {
 
 export const requestsInLoops: Check = {
   id: 'queries-in-loops',
+  heuristic: true,
   level: 'project',
   category: 'performance',
   async run(ctx) {
@@ -349,6 +351,7 @@ function unbounded(call: ts.CallExpression, sf: ts.SourceFile): string | undefin
 
 export const pagination: Check = {
   id: 'pagination',
+  heuristic: true,
   level: 'project',
   category: 'performance',
   async run(ctx) {
@@ -436,6 +439,7 @@ function linkTargets(ctx: Context): string[] {
 
 export const unlinkedPages: Check = {
   id: 'unlinked-pages',
+  heuristic: true,
   level: 'project',
   category: 'structure',
   async run(ctx) {

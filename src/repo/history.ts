@@ -96,6 +96,7 @@ async function gitLogLines(cwd: string, onLine: (l: string) => void): Promise<bo
 
 export const historySecrets: Check = {
   id: 'history-secrets',
+  heuristic: true,
   level: 'repo',
   category: 'security',
   slow: true,

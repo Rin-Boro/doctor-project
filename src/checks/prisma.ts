@@ -68,6 +68,7 @@ const prop = (obj: ts.ObjectLiteralExpression, name: string) =>
 
 export const prismaIndexes: Check = {
   id: 'prisma-indexes',
+  heuristic: true,
   level: 'project',
   category: 'performance',
   async run(ctx: Context) {

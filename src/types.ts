@@ -42,6 +42,8 @@ export interface Check {
   slow?: boolean;
   // runs the project's own scripts; only with --measure
   measure?: boolean;
+  // finds things by reading code patterns, not from a compiler, the registry or the schema: right most of the time, not always
+  heuristic?: boolean;
   run(ctx: Context): Promise<Result>;
 }
 
@@ -50,4 +52,5 @@ export interface CheckOutcome extends Result {
   level: Level;
   category: Category;
   ms: number;
+  heuristic?: boolean;
 }

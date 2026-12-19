@@ -61,6 +61,7 @@ const ICON_SETS =
 
 export const heavyClientImports: Check = {
   id: 'heavy-imports',
+  heuristic: true,
   level: 'project',
   category: 'performance',
   async run(ctx) {
@@ -161,6 +162,7 @@ export const barrels: Check = {
 
 export const nextFetchCache: Check = {
   id: 'next-fetch-cache',
+  heuristic: true,
   level: 'project',
   category: 'performance',
   async run(ctx) {
@@ -211,6 +213,7 @@ const fresh = (e: ts.Expression | undefined) =>
 
 export const memoBreakers: Check = {
   id: 'memo-breakers',
+  heuristic: true,
   level: 'project',
   category: 'performance',
   async run(ctx) {
@@ -272,6 +275,7 @@ const ROOT_TYPES = /^(Query|Mutation|Subscription)$/;
 
 export const graphqlNPlusOne: Check = {
   id: 'graphql-n-plus-one',
+  heuristic: true,
   level: 'project',
   category: 'performance',
   async run(ctx) {

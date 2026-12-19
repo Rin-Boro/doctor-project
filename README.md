@@ -313,6 +313,8 @@ repodoctor mcp            MCP server over stdio, for coding agents
 
 The terminal, HTML and markdown reports come in English or Russian. `--json` is always English, since scripts and agents read it. Text from outside, like advisory titles from the registry, stays as it came.
 
+Findings marked `≈` come from reading code patterns: a request inside a loop, a list query with no limit, a provider value built on every render. Most are right, some aren't, so look at the code before changing it. The rest come from the compiler, the registry, the lockfile or the schema and don't need that second look. In `--json` the outcome has `heuristic: true`; over MCP it's `confidence: "heuristic"`, so an agent knows which findings to read before it edits.
+
 Checks run in a worker thread that's watched: if one gets stuck in synchronous code for 45 seconds (a runaway regex on a strange file, say), it's stopped, the rest run again one at a time, and the report says which check was skipped instead of hanging.
 
 ### HTML report

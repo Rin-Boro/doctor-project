@@ -6,7 +6,7 @@ import type { Entry } from '../history.js';
 import { categoryScores } from '../score.js';
 import type { Category, CheckOutcome, Issue, Level } from '../types.js';
 import type { Workspace } from '../workspace.js';
-import { count, lang, t, tr } from '../i18n.js';
+import { count, GUESS, lang, t, tr } from '../i18n.js';
 import { duration } from './terminal.js';
 
 const LEVELS: [Level, string][] = [
@@ -98,14 +98,17 @@ function categories(level: Level, checks: CheckOutcome[]): string {
   return rows.length ? `<div class="cats">${rows.join('')}</div>` : '';
 }
 
+const guess = () => `<span class="guess" title="${t(GUESS)}">≈</span>`;
+
 function check(c: CheckOutcome): string {
-  const head = `<span class="mark ${c.status}">${MARKS[c.status]}</span><span class="summary">${linkify(c.summary)}</span>`;
+  const flag = c.heuristic && (c.status === 'warn' || c.status === 'error') ? guess() : '';
+  const head = `<span class="mark ${c.status}">${MARKS[c.status]}</span><span class="summary">${linkify(c.summary)}${flag}</span>`;
   const attrs = `class="check" data-status="${c.status}" title="${esc(c.id)}"`;
   const simple = !c.issues?.length || c.status === 'skip' || (c.issues.length === 1 && c.summary.includes(c.issues[0].message));
   if (simple) return `<li ${attrs}>${head}</li>`;
   const issues = c.issues!;
   const items = issues.slice(0, MAX_ISSUES).map(issueItem).join('');
-  const more = issues.length > MAX_ISSUES ? `<li class="muted">…and ${issues.length - MAX_ISSUES} more</li>` : '';
+  const more = issues.length > MAX_ISSUES ? `<li class="muted">…${t('and {n} more', { n: issues.length - MAX_ISSUES })}</li>` : '';
   return `<li ${attrs}><details${c.status === 'error' ? ' open' : ''}><summary>${head}<span class="count">${issues.length}</span></summary><ul class="issues">${items}${more}</ul></details></li>`;
 }
 
@@ -116,7 +119,7 @@ function recommendations(list: Recommendation[], minutes: number): string {
     const cmd = r.command
       ? `<pre><code>${esc(r.command)}</code><button type="button" class="copy" data-cmd="${esc(r.command)}">${t('Copy')}</button></pre>`
       : '';
-    return `<li><div class="rec"><span>${linkify(r.text)}</span>${gain ? `<span class="gain" title="${t('points back for this level')}">${gain}</span>` : ''}</div>${cmd}</li>`;
+    return `<li><div class="rec"><span>${linkify(r.text)}${r.heuristic ? guess() : ''}</span>${gain ? `<span class="gain" title="${t('points back for this level')}">${gain}</span>` : ''}</div>${cmd}</li>`;
   });
   return `<section><h2>${t('Recommendations')} <span class="muted score">${t('about {t} of work', { t: duration(minutes) })}</span></h2><ol class="recs">${items.join('\n')}</ol></section>`;
 }
@@ -189,6 +192,7 @@ a.file:not([href]) { color: inherit; }
 .recs > li:first-child { border-top: 0; }
 .rec { display: flex; justify-content: space-between; gap: 12px; }
 .gain { color: var(--good); font-weight: 600; flex: none; }
+.guess { color: var(--muted); cursor: help; margin-left: 0.35em; }
 pre { position: relative; margin: 8px 0 0; background: var(--code); border-radius: 8px; padding: 10px 70px 10px 12px; overflow-x: auto; }
 .copy { position: absolute; top: 6px; right: 6px; border: 1px solid var(--line); background: var(--card); color: var(--text);
   border-radius: 6px; padding: 2px 10px; font-size: 12px; cursor: pointer; }

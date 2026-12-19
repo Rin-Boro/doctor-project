@@ -99,3 +99,22 @@ describe('not a git repo', () => {
     expect(byId(report, 'gitignore').status).toBe('skip');
   }, 60_000);
 });
+
+describe('findings by code patterns', () => {
+  it('are marked as such, down to the recommendation', async () => {
+    const root = fixture({ 'package.json': { name: 'a' } });
+    const guess = {
+      id: 'guess',
+      level: 'project' as const,
+      category: 'performance' as const,
+      heuristic: true,
+      run: async () => ({ status: 'warn' as const, summary: '2 maybe slow things', advice: 'Look at them' }),
+    };
+    const report = await diagnose(root, { checks: [guess], machine: false });
+    expect(report.checks[0].heuristic).toBe(true);
+    expect(report.recommendations[0]).toMatchObject({ check: 'guess', heuristic: true });
+    const text = renderTerminal(report, {});
+    expect(text).toContain('2 maybe slow things ≈');
+    expect(text).toContain('found by code patterns');
+  });
+});

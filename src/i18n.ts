@@ -106,6 +106,7 @@ const UI: Record<string, string> = {
   min: 'мин',
   h: 'ч',
   s: ' с',
+  'found by code patterns: look at the code before changing it': 'найдено по шаблонам в коде: прежде чем менять, посмотрите сам код',
   machine: 'компьютер',
   'Node processes': 'Node-процессы',
   'none running': 'не запущены',
@@ -154,6 +155,8 @@ export function count(n: number, word: string): string {
   if (!f) return `${n} ${t(word)}`;
   return `${n} ${current === 'ru' ? ru(n, f[1], f[2], f[3]) : n === 1 ? word : f[0]}`;
 }
+
+export const GUESS = 'found by code patterns: look at the code before changing it';
 
 // a fixed piece of the interface; {name} placeholders are filled from vars
 export function t(text: string, vars: Record<string, string | number> = {}): string {

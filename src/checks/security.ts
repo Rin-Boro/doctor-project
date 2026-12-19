@@ -67,6 +67,7 @@ export function envUsage(ctx: Context, within?: (file: string) => boolean): { va
 
 export const envValidation: Check = {
   id: 'env-validation',
+  heuristic: true,
   level: 'project',
   category: 'security',
   async run(ctx) {
@@ -143,6 +144,7 @@ export function mask(s: string): string {
 
 export const secrets: Check = {
   id: 'secrets',
+  heuristic: true,
   level: 'repo',
   category: 'security',
   async run(ctx) {
