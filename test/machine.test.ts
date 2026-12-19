@@ -80,13 +80,13 @@ describe('abandoned processes', () => {
     const parents = seen.map((p) => snapshot.procs.get(p.ppid));
     expect(app, JSON.stringify({ seen, parents, apps: apps.map((a) => [a.pid, a.label, a.kind]) })).toBeDefined();
     pid = app!.pid;
-    expect(app!.ports).toContain(port);
+    expect(app!.ports, `listening on ${app!.ports.join(',')}`).toContain(port);
     expect(app!.protected).toBe(false);
     // linux can hand orphans to a subreaper instead of pid 1, so only the other two are certain
     if (process.platform !== 'linux') expect(app!.orphan).toBe(true);
 
     const [result] = await stopApps([app!]);
-    expect(result.ok).toBe(true);
+    expect(result.ok, result.error).toBe(true);
     expect(() => process.kill(pid, 0)).toThrow();
   }, 30_000);
 });
