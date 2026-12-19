@@ -81,6 +81,11 @@ export const RU_RULES: [RegExp, To][] = [
   exact('Promises are awaited or handled', 'Промисы дожидаются или обрабатываются'),
   exact('README present', 'README есть'),
   exact('No README', 'Нет README'),
+  exact('No LICENSE file', 'Нет файла LICENSE'),
+  exact(
+    'Add a LICENSE file (or set "private": true if it is not open source)',
+    'Добавьте файл LICENSE (или "private": true, если это не открытый код)',
+  ),
   exact('Service role key stays on the server', 'Ключ service role остаётся на сервере'),
   exact('Every foreign key has an index', 'У каждого внешнего ключа есть индекс'),
   exact('Edge functions require a JWT', 'Edge-функции требуют JWT'),
