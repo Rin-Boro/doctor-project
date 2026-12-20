@@ -113,7 +113,7 @@ npm install --save-dev doctor-project
 - секреты в коде (ключи AWS, GitHub, Stripe, OpenAI/Anthropic, приватные ключи, пароли прямо в коде)
 - закоммиченные `.env` или `node_modules`
 - `.gitignore`, большие файлы в git
-- README, LICENSE, CI
+- записи решений в `docs/decisions` совпадают с кодом: у каждой есть статус, файлы, о которых они, на месте, ссылки `[[0004]]` из кода куда-то ведут (дальше идёт [memory-project](https://github.com/Rin-Boro/memory-project))
 - секреты в истории git: ключ, который однажды закоммитили, а потом удалили, всё равно есть в каждом клоне (последние 5000 коммитов; с `--quick` пропускается)
 - ветки, уже слитые в main, локально и на origin
 - Dependabot или Renovate, если у репозитория есть remote
@@ -510,7 +510,7 @@ Git worktree и папки, начинающиеся с `_`, пропускаю�
 Идентификаторы проверок:
 
 - проект: `typescript`, `lint`, `formatter`, `deps-installed`, `deps-outdated`, `deps-deprecated`, `deprecated-apis`, `legacy-apis`, `node-eol`, `deps-unused`, `circular`, `dead-code`, `duplicates`, `structure-placement`, `structure-boundaries`, `structure-naming`, `structure-drift`, `unlinked-pages`, `leftovers`, `async-errors`, `env-validation`, `env-example`, `vulnerabilities`, `lockfile`, `tests`, `heavy-deps`, `dev-in-deps`, `bundle`, `big-files`, `assets`, `media`, `heavy-imports`, `barrels`, `next-fetch-cache`, `memo-breakers`, `graphql-n-plus-one`, `render-loops`, `queries-in-loops`, `pagination`, `prisma-indexes`, `nextjs`, `build-time`, `test-time`, `dev-server`
-- репозиторий: `git`, `gitignore`, `secrets`, `history-secrets`, `committed-env`, `large-files`, `readme`, `license`, `ci`, `merged-branches`, `dependency-updates`
+- репозиторий: `git`, `gitignore`, `secrets`, `history-secrets`, `committed-env`, `large-files`, `readme`, `decisions`, `license`, `ci`, `merged-branches`, `dependency-updates`
 - компьютер: `processes`, `memory`, `ports`
 
 Идентификатор показывается и при наведении на проверку в HTML-отчёте.

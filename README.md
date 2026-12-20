@@ -114,6 +114,7 @@ npm install --save-dev doctor-project
 - `.env` or `node_modules` committed
 - `.gitignore`, large files in git
 - README, LICENSE, CI
+- decision records in `docs/decisions` still in step with the code: a status on each, areas that still exist, `[[0004]]` links from the code that lead somewhere ([memory-project](https://github.com/Rin-Boro/memory-project) goes further)
 - secrets in git history: keys committed once and deleted later are still in every clone (the newest 5000 commits; skipped with `--quick`)
 - branches already merged into main, locally and on origin
 - Dependabot or Renovate, once the repo has a remote
@@ -461,7 +462,7 @@ Some findings are fine for your project: generated code, a vendored library, a d
 `ignore` leaves files out of every check. Under `checks`, `"off"` drops a check from the score, and `ignore` hides its issues in matching files; the check's score goes up by their share. Check ids:
 
 - project: `typescript`, `lint`, `formatter`, `deps-installed`, `deps-outdated`, `deps-deprecated`, `deprecated-apis`, `legacy-apis`, `node-eol`, `deps-unused`, `circular`, `dead-code`, `duplicates`, `structure-placement`, `structure-boundaries`, `structure-naming`, `structure-drift`, `unlinked-pages`, `leftovers`, `async-errors`, `env-validation`, `env-example`, `vulnerabilities`, `lockfile`, `tests`, `heavy-deps`, `dev-in-deps`, `bundle`, `big-files`, `assets`, `media`, `heavy-imports`, `barrels`, `next-fetch-cache`, `memo-breakers`, `graphql-n-plus-one`, `render-loops`, `queries-in-loops`, `pagination`, `prisma-indexes`, `nextjs`, `build-time`, `test-time`, `dev-server`
-- repo: `git`, `gitignore`, `secrets`, `history-secrets`, `committed-env`, `large-files`, `readme`, `license`, `ci`, `merged-branches`, `dependency-updates`
+- repo: `git`, `gitignore`, `secrets`, `history-secrets`, `committed-env`, `large-files`, `readme`, `decisions`, `license`, `ci`, `merged-branches`, `dependency-updates`
 - machine: `processes`, `memory`, `ports`
 
 The id is also shown when you hover a check in the HTML report.

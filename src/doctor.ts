@@ -1,6 +1,7 @@
 import { basename } from 'node:path';
 import { performance } from 'node:perf_hooks';
 import * as apis from './checks/apis.js';
+import { decisions } from './repo/decisions.js';
 import * as auditChecks from './checks/audit.js';
 import * as code from './checks/code.js';
 import * as deprecated from './checks/deprecated.js';
@@ -84,6 +85,7 @@ export const CHECKS: Check[] = [
   repo.committedEnv,
   repo.largeFiles,
   repo.readme,
+  decisions,
   repo.license,
   repo.ci,
   history.mergedBranches,

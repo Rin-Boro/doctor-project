@@ -14,6 +14,16 @@ const exact = (en: string, ruText: string): [RegExp, To] => [new RegExp(`^${en.r
 
 export const RU_RULES: [RegExp, To][] = [
   // --- whole summaries ---
+  exact('No decision records', 'Нет записей решений'),
+  [
+    /^(\d+) decision records?, all in step with the code$/,
+    (_: string, x: string) => `${x} ${ru(Number(x), 'запись решения', 'записи решений', 'записей решений')}, все совпадают с кодом`,
+  ],
+  [
+    /^(\d+) decision records?, (\d+) out of step with the code$/,
+    (_: string, x: string, y: string) =>
+      `${x} ${ru(Number(x), 'запись решения', 'записи решений', 'записей решений')}, ${y} расходятся с кодом`,
+  ],
   exact('.gitignore covers node_modules and .env', '.gitignore закрывает node_modules и .env'),
   exact('.gitignore covers .env', '.gitignore закрывает .env'),
   exact('CI configured', 'CI настроен'),
@@ -128,6 +138,14 @@ export const RU_RULES: [RegExp, To][] = [
     'Запускайте deno test в CI: denoland/setup-deno, затем deno test по папкам с тестами',
   ),
   // --- whole advice ---
+  exact(
+    'Write down big technical decisions in docs/decisions, one short file each, so the reasons outlive the people',
+    'Записывайте крупные технические решения в docs/decisions, по короткому файлу на каждое, чтобы причины пережили людей',
+  ),
+  exact(
+    'Fix the references, or mark decisions that no longer apply as superseded',
+    'Поправьте ссылки или отметьте неактуальные решения как superseded',
+  ),
   exact('Add a linter', 'Добавьте линтер'),
   exact('Add Prettier so formatting stops showing up in diffs', 'Добавьте Prettier, чтобы форматирование не засоряло диффы'),
   exact('Pin the Node version (.nvmrc or "engines")', 'Закрепите версию Node (.nvmrc или "engines")'),
@@ -270,6 +288,10 @@ export const RU_RULES: [RegExp, To][] = [
   [/^Compress (\d+) assets? \((.+)\): convert fonts to woff2, images to (.+)$/, 'Сожмите файлы ($1, $2): шрифты в woff2, картинки в $3'],
 
   // --- issue messages ---
+  exact('no status (accepted, proposed, superseded, rejected…)', 'нет статуса (accepted, proposed, superseded, rejected…)'),
+  [/^supersedes (.+), which doesn't exist$/, 'заменяет $1, которого нет'],
+  [/^about (.+), but no file matches any more$/, 'про $1, но таких файлов больше нет'],
+  [/^refers to (.+), which doesn't exist$/, 'ссылается на $1, которого нет'],
   exact('unused file', 'неиспользуемый файл'),
   exact('debugger statement', 'оператор debugger'),
   exact('env file in git', '.env-файл в git'),
