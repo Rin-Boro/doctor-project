@@ -266,6 +266,9 @@ export const RU_RULES: [RegExp, To][] = [
   [/^Extract duplicated code/, 'Вынесите повторяющийся код'],
   [/^Fix circular dependency: /, 'Разорвите циклическую зависимость: '],
   [/^Keep one package manager: delete /, 'Оставьте один пакетный менеджер: удалите '],
+  [/^several lockfiles: /, 'несколько lock-файлов: '],
+  [/^(\S+) is not committed(?=;|$)/, '$1 не закоммичен'],
+  [/; Node version is not pinned$/, '; версия Node не закреплена'],
   [
     /^Enable row level security on (.+) and add policies for who may read and write$/,
     'Включите RLS на $1 и добавьте политики, кто может читать и писать',

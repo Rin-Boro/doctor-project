@@ -6,6 +6,7 @@ One command to see what's wrong with a JS/TS project, and with the computer you 
 npx doctor-project                  # the project: code, dependencies, repository
 npx doctor-project machine          # this computer: node processes left running, ports, memory, disk
 npx doctor-project machine --watch  # keep watching it live
+npx doctor-project dashboard        # a page with this computer and every project in your code folders
 ```
 
 [Читать на русском](README.ru.md)
@@ -47,7 +48,7 @@ Each recommendation shows how many points it brings back, and they're sorted so 
 - **It says what to do, not just what's wrong.** Every recommendation comes with the command to run and the points it brings back, cheapest first, plus an estimate of how long the whole cleanup takes. A major update comes with its migration guide.
 - **It fixes the boring part.** `doctor-project fix` adds what's missing to `.gitignore`, removes unused dependencies, moves vulnerable packages to a fixed version without a major jump, moves misplaced files and rewrites their imports. Everything lands in `git diff`, nothing is committed for you.
 - **It knows your stack.** Next.js, React, NestJS, Vite, Prisma, Supabase, GraphQL, Deno and monorepos get checks of their own: `"use client"` pages, render loops, N+1 queries, tables without row level security, list queries without a limit.
-- **It watches your computer, not just the code.** Dev servers, watchers and test runners keep running after the terminal or the agent that started them is gone. `machine` finds them (parent gone, the same server started twice, running for days), shows the ports and memory they hold, and stops them safely: only node, bun and deno, together with everything they started. `machine --watch` is a live view of CPU, memory and what to close; `notify` sits in the background and tells you when a process gets abandoned, grows past 4 GB or memory runs low. It also finds gigabytes of forgotten `node_modules`, package caches, old Node versions and unused Docker images.
+- **It watches your computer, not just the code.** Dev servers, watchers and test runners keep running after the terminal or the agent that started them is gone. `machine` finds them (parent gone, the same server started twice, running for days), shows the ports and memory they hold, and stops them safely: only node, bun and deno, together with everything they started. `dashboard` puts the computer and every project you have on one page; `machine --watch` is a live view of CPU, memory and what to close in the terminal; `notify` sits in the background and tells you when a process gets abandoned, grows past 4 GB or memory runs low. It also finds gigabytes of forgotten `node_modules`, package caches, old Node versions and unused Docker images.
 - **It looks into git history.** Secrets that were deleted long ago but still sit in every clone.
 - **Made for working with AI agents.** Agents start servers and forget them. A Claude Code hook stops whatever a session left running when it ends, and an MCP server lets an agent check its own work, ask where a new file goes and see which processes it left behind.
 - **Fits into CI without turning it red.** The GitHub Action comments on a pull request with what it made better or worse, and a baseline lets an old project fail only on new problems.
@@ -271,6 +272,20 @@ npx doctor-project hook install --project  # this project only, .claude/settings
 
 When a session ends, `doctor-project session-cleanup` stops the node processes that session started: everything under the agent's process, plus servers that already lost their parent shell if they started during the session in its folder. MCP servers, editors, other agents and other sessions are left alone, and `/clear` doesn't count as an ending. What got stopped is written to `~/.doctor-project/sessions.log`. `--keep vite,storybook` leaves those running, `--dry-run` shows what would go. Other settings in the file are kept as they are; `hook uninstall` removes only this hook.
 
+### Dashboard
+
+```bash
+npx doctor-project dashboard
+```
+
+Opens a page in the browser with everything at once: CPU and memory, node processes with a button to stop each one, dev servers with links to open them, the heaviest programs, and a card for every project it finds, worst score first.
+
+Projects are found on their own in the usual code folders: `~/GitHub`, `~/projects`, `~/code` and the like, and on Windows `C:\GitHub`, `D:\Projects` and so on at the top of each drive. Pass folders to look elsewhere: `doctor-project dashboard ~/work ~/clients`. A folder of repositories is opened up, and a second clone of the same repository is shown but not checked.
+
+Each project gets a quick check in the background, one at a time, and only while the machine isn't busy (under 2 GB free or CPU over 85% puts the checks on hold). Results are kept in `~/.doctor-project/dashboard`, so a project is checked again only after it changes or once a day. "Full check" runs the slow checks too, "Report" opens the full HTML report.
+
+The process list is read only while the page is open; a hidden tab stops asking. The page listens on `127.0.0.1` only, its address has a random token in it, and requests addressed to another host name are refused, so another site open in your browser can't reach it. Running the command again opens the dashboard that's already running. `--port` picks the port (4777 by default, a free one if that's taken), `--no-open` doesn't open the browser.
+
 ### Live view
 
 ```bash
@@ -338,6 +353,7 @@ doctor-project fix [dir]          apply the fixes that need no judgement
 doctor-project init [dir]         infer structure rules and write doctor-project.config.json
 doctor-project machine [dir]      abandoned node processes, ports, forgotten node_modules, caches
 doctor-project port <ports...>    what holds a port, and stop it
+doctor-project dashboard [dirs]   a live page with this computer and every project found
 doctor-project notify [dir]       stay in the background and notify about processes, memory, new vulnerabilities
 doctor-project hook <action>      install | uninstall | status: clean up after Claude Code sessions
 doctor-project session-cleanup    stop what the current agent session left running (the hook runs it)
@@ -407,9 +423,11 @@ Every command takes `--lang <en|ru>` (the system language by default, `DOCTOR_PR
   --json                machine-readable output
 ```
 
-**port, notify, hook, session-cleanup**
+**port, notify, hook, session-cleanup, dashboard**
 
 ```
+  dashboard --port <n>      port to listen on (4777 by default)
+  dashboard --no-open       don't open the browser
   port --kill               stop a node process on the port without asking
   port --json               machine-readable output
   notify --interval <s>     how often to look (60 by default)

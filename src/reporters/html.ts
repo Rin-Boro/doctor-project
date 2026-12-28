@@ -134,7 +134,7 @@ const EDITORS: [string, string][] = [
   ['none', 'nowhere'],
 ];
 
-const CSS = `
+export const CSS = `
 :root { color-scheme: light dark; --bg: #fafaf9; --card: #fff; --text: #1c1917; --muted: #78716c; --line: #e7e5e4;
   --good: #16a34a; --fair: #ca8a04; --poor: #dc2626; --code: #f5f5f4; --link: #2563eb; }
 @media (prefers-color-scheme: dark) { :root { --bg: #0c0a09; --card: #1c1917; --text: #f5f5f4; --muted: #a8a29e; --line: #292524;

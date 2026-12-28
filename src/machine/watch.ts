@@ -46,7 +46,7 @@ const LEAK_BYTES = 300 * 1024 * 1024;
 const LEAK_WINDOW = 2 * 60_000;
 const HEAVY_APP = 2 * 1024 ** 3;
 
-const appName = (p: Proc) => APP_NAMES.find(([re]) => re.test(p.name))?.[1] ?? p.name.replace(/\.exe$/i, '');
+export const appName = (p: Proc) => APP_NAMES.find(([re]) => re.test(p.name))?.[1] ?? p.name.replace(/\.exe$/i, '');
 
 function bar(fraction: number, width: number): string {
   const f = Math.max(0, Math.min(1, fraction));

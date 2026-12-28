@@ -216,6 +216,37 @@ cli
     await notifyCommand({ ...opts, dir });
   });
 
+cli
+  .command('dashboard [...dirs]', 'Open a live page with this computer and every project found in your code folders (or in dirs)')
+  .option('--port <port>', 'Port to listen on', { default: '4777' })
+  .option('--no-open', "Don't open the browser")
+  .action(async (dirs: string[], opts) => {
+    const { defaultRoots } = await import('./dashboard/projects.js');
+    const { openBrowser, running, startDashboard } = await import('./dashboard/server.js');
+    const already = await running();
+    if (already) {
+      console.log(`Already running: ${already}`);
+      if (opts.open !== false) openBrowser(already);
+      return;
+    }
+    const roots = dirs.length ? dirs.map((d) => resolve(String(d))) : defaultRoots();
+    const missing = roots.filter((r) => !existsSync(r));
+    if (missing.length) {
+      console.error(`No such directory: ${missing.join(', ')}`);
+      process.exit(2);
+    }
+    const dash = await startDashboard({ roots, version, port: Number(opts.port) });
+    console.log(`\n  ${pc.bold('🩺 Doctor Project')}  ${dash.url}`);
+    console.log(
+      pc.dim(roots.length ? `  projects in ${roots.join(', ')}` : '  no code folders found, pass some: doctor-project dashboard ~/code'),
+    );
+    console.log(pc.dim('  Ctrl+C to stop\n'));
+    if (opts.open !== false) openBrowser(dash.url);
+    const quit = () => void dash.close().then(() => process.exit(0));
+    process.on('SIGINT', quit);
+    process.on('SIGTERM', quit);
+  });
+
 cli.command('mcp', 'Run as an MCP server over stdio, for coding agents').action(() => serve(version));
 
 cli
