@@ -1,0 +1,27 @@
+[package]
+name = "doctor-project-app"
+version = "0.2.0"
+description = "Tray app for doctor-project"
+edition = "2021"
+license = "MIT"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon"] }
+tauri-plugin-single-instance = "2"
+tauri-plugin-autostart = "2"
+tauri-plugin-notification = "2"
+sysinfo = { version = "0.37", default-features = false, features = ["system"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sys-locale = "0.3"
+
+[profile.release]
+# the tray runs all day: small and lean matters more than build time
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"

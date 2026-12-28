@@ -286,6 +286,19 @@ Each project gets a quick check in the background, one at a time, and only while
 
 The process list is read only while the page is open; a hidden tab stops asking. The page listens on `127.0.0.1` only, its address has a random token in it, and requests addressed to another host name are refused, so another site open in your browser can't reach it. Running the command again opens the dashboard that's already running. `--port` picks the port (4777 by default, a free one if that's taken), `--no-open` doesn't open the browser.
 
+### Tray app (Windows)
+
+For those who want it always in sight there's a small app for the tray; the command line works without it, and nothing changes for those who don't install it.
+
+- The icon shows how things are: green when it's calm, yellow when node processes look left behind, red when memory runs low or a single node process grows past 4 GB. The tooltip and the menu say how much memory is used and what node holds.
+- A Windows notification when a node process gets left behind, grows past 4 GB, or memory runs out (once every half an hour at most).
+- A click on the icon opens the dashboard in a window. Closing the window frees its memory; the app stays in the tray until you pick Quit.
+- "Start with Windows" in the menu; started that way, it comes up as just the icon.
+
+The tray part is written in Rust and reads the process list every ten seconds by itself, so it costs a few megabytes, not a node process running all day. It only points at what looks left behind: stopping happens on the dashboard, with all the rules about what is safe to stop. Node and doctor-project start the first time the window opens and stop when the app quits; a dashboard you already started from a terminal is used as it is and left running.
+
+The installer will come with each release. To build it yourself you need Rust and Node 22+: `cd app && npm install && npm run build`.
+
 ### Live view
 
 ```bash

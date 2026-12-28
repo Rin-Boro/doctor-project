@@ -3,3 +3,7 @@ dist
 .doctor-project
 .env
 .corpus
+
+app/node_modules
+app/src-tauri/target
+app/src-tauri/gen
