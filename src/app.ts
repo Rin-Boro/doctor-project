@@ -14,7 +14,7 @@ export function installerUrl(version: string): string {
   return `https://github.com/${REPO}/releases/download/v${version}/${installerName(version)}`;
 }
 
-export interface Installed {
+interface Installed {
   version?: string;
   uninstaller: string;
 }
@@ -32,7 +32,7 @@ function regValue(name: string): string | undefined {
   }
 }
 
-export function installed(): Installed | undefined {
+function installed(): Installed | undefined {
   if (process.platform !== 'win32') return undefined;
   const uninstaller = regValue('UninstallString')?.replace(/^"|"$/g, '');
   if (!uninstaller || !existsSync(uninstaller)) return undefined;
