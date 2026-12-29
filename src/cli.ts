@@ -247,6 +247,20 @@ cli
     process.on('SIGTERM', quit);
   });
 
+cli
+  .command('app <action>', 'Windows tray app with the dashboard: app install | uninstall | status')
+  .option('--silent', 'Install without the installer window')
+  .action(async (action: string, opts) => {
+    const { appStatus, installApp, uninstallApp } = await import('./app.js');
+    if (action === 'install') await installApp(version, Boolean(opts.silent));
+    else if (action === 'uninstall') uninstallApp();
+    else if (action === 'status') appStatus(version);
+    else {
+      console.error(`Unknown action "${action}": use install, uninstall or status`);
+      process.exitCode = 2;
+    }
+  });
+
 cli.command('mcp', 'Run as an MCP server over stdio, for coding agents').action(() => serve(version));
 
 cli

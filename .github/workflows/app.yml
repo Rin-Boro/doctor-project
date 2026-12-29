@@ -1,0 +1,60 @@
+name: app
+
+on:
+  push:
+    tags: ['v*.*.*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: app/src-tauri
+
+      # the app starts `npx doctor-project@<its version>`, so both must agree with the tag
+      - name: Check versions
+        shell: bash
+        run: |
+          pkg=$(node -p "require('./package.json').version")
+          cargo=$(sed -n 's/^version = "\(.*\)"/\1/p' app/src-tauri/Cargo.toml | head -1)
+          echo "package.json $pkg, Cargo.toml $cargo, ref $GITHUB_REF_NAME"
+          [ "$pkg" = "$cargo" ] || { echo "Cargo.toml version differs from package.json"; exit 1; }
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$pkg" ]; then
+            echo "tag does not match package.json"; exit 1
+          fi
+          echo "VERSION=$pkg" >> "$GITHUB_ENV"
+
+      - run: npm ci
+        working-directory: app
+      - run: npx tauri build
+        working-directory: app
+
+      - name: Rename installer
+        shell: bash
+        run: |
+          mkdir out
+          cp "app/src-tauri/target/release/bundle/nsis/Doctor Project_${VERSION}_x64-setup.exe" "out/doctor-project-${VERSION}-x64-setup.exe"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: doctor-project-${{ env.VERSION }}-windows
+          path: out/*.exe
+
+      - name: Attach to the release
+        if: github.ref_type == 'tag'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --generate-notes
+          gh release upload "$GITHUB_REF_NAME" out/*.exe --clobber

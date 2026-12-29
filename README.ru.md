@@ -318,7 +318,13 @@ npx doctor-project dashboard
 
 Часть в трее написана на Rust и сама читает список процессов раз в десять секунд. Она занимает несколько мегабайт, а не node-процесс, работающий весь день. Она только показывает, что похоже на брошенное, а останавливаются процессы на панели, где действуют все правила о том, что можно останавливать. Node и doctor-project запускаются, когда окно открывается в первый раз, и останавливаются при выходе из приложения. Если панель уже запущена из терминала, приложение ею пользуется и не останавливает её.
 
-Установщик будет появляться с каждым релизом. Чтобы собрать самостоятельно, нужны Rust и Node 22+: `cd app && npm install && npm run build`.
+```bash
+npx doctor-project app install     # скачивает установщик этой версии и открывает его
+npx doctor-project app status      # установлено ли и какая версия
+npx doctor-project app uninstall
+```
+
+Или скачайте `doctor-project-<версия>-x64-setup.exe` со страницы [Releases](https://github.com/Rin-Boro/doctor-project/releases) сами. Устанавливается только для вашего пользователя, права администратора не нужны. Установщик пока не подписан, поэтому SmartScreen может спросить, запускать ли его. Чтобы собрать самостоятельно, нужны Rust и Node 22+: `cd app && npm install && npm run build`.
 
 ### Наблюдение в реальном времени
 
@@ -401,6 +407,7 @@ doctor-project init [dir]         вывести правила структур
 doctor-project machine [dir]      брошенные node-процессы, порты, забытые node_modules, кэши
 doctor-project port <ports...>    кто занял порт, и остановить его
 doctor-project dashboard [dirs]   страница с компьютером и всеми найденными проектами
+doctor-project app install        приложение в трее для Windows (а также uninstall, status)
 doctor-project notify [dir]       работать в фоне и сообщать о процессах, памяти, новых уязвимостях
 doctor-project hook <action>      install | uninstall | status: уборка после сессий Claude Code
 doctor-project session-cleanup    остановить то, что оставила текущая сессия агента (его запускает хук)

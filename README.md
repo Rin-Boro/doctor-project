@@ -297,7 +297,13 @@ For those who want it always in sight there's a small app for the tray; the comm
 
 The tray part is written in Rust and reads the process list every ten seconds by itself, so it costs a few megabytes, not a node process running all day. It only points at what looks left behind: stopping happens on the dashboard, with all the rules about what is safe to stop. Node and doctor-project start the first time the window opens and stop when the app quits; a dashboard you already started from a terminal is used as it is and left running.
 
-The installer will come with each release. To build it yourself you need Rust and Node 22+: `cd app && npm install && npm run build`.
+```bash
+npx doctor-project app install     # downloads the installer for this version and opens it
+npx doctor-project app status      # installed or not, and which version
+npx doctor-project app uninstall
+```
+
+Or take `doctor-project-<version>-x64-setup.exe` from [Releases](https://github.com/Rin-Boro/doctor-project/releases) yourself. It installs for your user only, no admin rights needed. The installer isn't signed yet, so SmartScreen may ask whether to run it. To build it yourself you need Rust and Node 22+: `cd app && npm install && npm run build`.
 
 ### Live view
 
@@ -367,6 +373,7 @@ doctor-project init [dir]         infer structure rules and write doctor-project
 doctor-project machine [dir]      abandoned node processes, ports, forgotten node_modules, caches
 doctor-project port <ports...>    what holds a port, and stop it
 doctor-project dashboard [dirs]   a live page with this computer and every project found
+doctor-project app install        the Windows tray app (also uninstall, status)
 doctor-project notify [dir]       stay in the background and notify about processes, memory, new vulnerabilities
 doctor-project hook <action>      install | uninstall | status: clean up after Claude Code sessions
 doctor-project session-cleanup    stop what the current agent session left running (the hook runs it)
